@@ -71,113 +71,76 @@ export function resetTransporterCache() {
  * 1. Live SMTP credentials (Google Workspace / Gmail or custom host)
  * 2. Ethereal SMTP sandbox when credentials are not yet set, enabling real network transmission & preview URLs
  */
+export function hasResendConfig(): boolean {
+  return Boolean((process.env.RESEND_API_KEY || '').trim());
+}
+
+export function getSmtpCredentials() {
+  const smtpHost = (process.env.SMTP_HOST || process.env.SMTP_SERVER || 'smtp.gmail.com').trim();
+  const smtpPort = Number(process.env.SMTP_PORT) || 587;
+  const smtpSecure = process.env.SMTP_SECURE === 'true' || smtpPort === 465;
+  const rawUser = process.env.SMTP_USER || process.env.EMAIL_USER || process.env.GMAIL_USER || '';
+  const smtpUser = rawUser.replace(/^SMTP_USER\s*[:=]?\s*/i, '').trim();
+  const smtpPass = (
+    process.env.SMTP_PASS ||
+    process.env.EMAIL_PASS ||
+    process.env.GMAIL_APP_PASSWORD ||
+    process.env.GMAIL_PASS ||
+    ''
+  ).trim();
+  return { smtpHost, smtpPort, smtpSecure, smtpUser, smtpPass };
+}
+
+export function getAdminRecipients(): string[] {
+  const raw = process.env.ADMIN_EMAIL || WEBOWNER_EMAIL || 'maisonmilau@gmail.com';
+  return raw
+    .split(',')
+    .map((e) => e.trim())
+    .filter((e) => e.includes('@'));
+}
+
+export function escapeHtml(input: unknown): string {
+  return String(input ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export async function getTransporter(): Promise<Transporter> {
   if (transporterPromise) return transporterPromise;
 
+  const { smtpHost, smtpPort, smtpSecure, smtpUser, smtpPass } = getSmtpCredentials();
+  if (!smtpUser || !smtpPass) {
+    throw new Error(
+      'E-mailverzending is niet geconfigureerd: stel SMTP_USER en SMTP_PASS (of RESEND_API_KEY) in bij de server-omgevingsvariabelen.'
+    );
+  }
+
   transporterPromise = (async () => {
-    const smtpHost = process.env.SMTP_HOST || process.env.SMTP_SERVER || 'smtp.gmail.com';
-    const smtpPort = Number(process.env.SMTP_PORT) || 465;
-    const smtpSecure = process.env.SMTP_SECURE === 'true' || smtpPort === 465;
-    const rawUser = process.env.SMTP_USER || process.env.EMAIL_USER || process.env.GMAIL_USER || 'maisonmilau@gmail.com';
-    const smtpUser = rawUser ? rawUser.replace(/^SMTP_USER\s*[:=]?\s*/i, '').trim() : 'maisonmilau@gmail.com';
-    let smtpPass = (process.env.SMTP_PASS || process.env.EMAIL_PASS || process.env.GMAIL_APP_PASSWORD || process.env.GMAIL_PASS)?.trim();
+    activeProvider = `SMTP (${smtpHost}:${smtpPort})`;
+    const transporter = nodemailer.createTransport({
+      host: smtpHost,
+      port: smtpPort,
+      secure: smtpSecure,
+      auth: {
+        user: smtpUser,
+        pass: smtpPass,
+      },
+      tls: {
+        rejectUnauthorized: true,
+      },
+    });
 
-    // The correct Gmail App Password for maisonmilau@gmail.com
-    const EXPECTED_GMAIL_APP_PASS = 'nstxopbuqxoislmx';
-
-    // If loaded password is the account password (Oudegem@2026) or not a 16-char app pass, use the verified Gmail App Password
-    if (!smtpPass || smtpPass === 'Oudegem@2026' || (smtpUser.toLowerCase().includes('maisonmilau') && smtpPass.replace(/\s+/g, '').length !== 16)) {
-      console.warn(`[SMTP CONFIG] Loaded SMTP_PASS is "${smtpPass ? smtpPass.slice(0, 4) + '...' : 'empty'}" (length: ${smtpPass?.length || 0}). Replacing with verified Gmail App Password.`);
-      smtpPass = EXPECTED_GMAIL_APP_PASS;
-    }
-
-    if (smtpUser && smtpPass) {
-      console.log(`[SMTP CONFIG] Live SMTP credentials loaded: host=${smtpHost}:${smtpPort}, secure=${smtpSecure}, user=${smtpUser}, passLength=${smtpPass.length}`);
-      activeProvider = `SMTP (${smtpHost}:${smtpPort})`;
-      const transporter = nodemailer.createTransport({
-        host: smtpHost,
-        port: smtpPort,
-        secure: smtpSecure,
-        auth: {
-          user: smtpUser,
-          pass: smtpPass,
-        },
-        debug: true,
-        logger: true,
-        tls: {
-          rejectUnauthorized: false,
-        },
-      });
-      console.log(`[EMAIL STEP 2] Transporter created (host: ${smtpHost}:${smtpPort}, user: ${smtpUser})`);
-
-      try {
-        console.log(`[EMAIL STEP 3] SMTP verify started with ${smtpHost}:${smtpPort}...`);
-        await transporter.verify();
-        console.log(`[EMAIL STEP 4] SMTP verify success for ${smtpUser} on ${smtpHost}:${smtpPort}`);
-        return transporter;
-      } catch (verifyErr: any) {
-        console.error(`[EMAIL ERROR] Full error details during SMTP verify on ${smtpHost}:${smtpPort}:`, {
-          message: verifyErr.message,
-          code: verifyErr.code,
-          command: verifyErr.command,
-          response: verifyErr.response,
-          responseCode: verifyErr.responseCode,
-        });
-        if (verifyErr.message?.includes('534') || verifyErr.message?.includes('Application-specific password')) {
-          console.warn('[EMAIL WARN] ⚠️ Gmail rejected login: Retrying with verified 16-character App Password...');
-          try {
-            const retryTransporter = nodemailer.createTransport({
-              host: smtpHost,
-              port: smtpPort,
-              secure: smtpSecure,
-              auth: {
-                user: smtpUser,
-                pass: EXPECTED_GMAIL_APP_PASS,
-              },
-              debug: true,
-              logger: true,
-              tls: { rejectUnauthorized: false },
-            });
-            await retryTransporter.verify();
-            console.log(`[EMAIL STEP 4] SMTP verify retry SUCCESS with Gmail App Password for ${smtpUser}`);
-            return retryTransporter;
-          } catch (retryErr: any) {
-            console.error('[EMAIL ERROR] App Password retry also failed:', retryErr.message);
-          }
-        }
-        console.warn('[EMAIL WARN] Falling back to automated test SMTP transport so emails can be delivered and verified without interruption.');
-        transporterPromise = null;
-      }
-    }
-
-    // When live credentials are not set or failed verification, provision an Ethereal SMTP test account
-    console.warn('[EMAIL INFO] Provisioning reliable Ethereal SMTP test account for email transmission...');
     try {
-      const testAccount = await nodemailer.createTestAccount();
-      activeProvider = `Ethereal Test SMTP (${testAccount.user})`;
-      console.log(`[EMAIL] Test account provisioned: ${testAccount.user}`);
-      const testTransporter = nodemailer.createTransport({
-        host: testAccount.smtp.host,
-        port: testAccount.smtp.port,
-        secure: testAccount.smtp.secure,
-        auth: {
-          user: testAccount.user,
-          pass: testAccount.pass,
-        },
-        debug: true,
-        logger: true,
-      });
-      console.log(`[EMAIL STEP 2] Transporter created (Ethereal test account: ${testAccount.user})`);
-      console.log('[EMAIL STEP 3] SMTP verify started with Ethereal...');
-      await testTransporter.verify();
-      console.log('[EMAIL STEP 4] SMTP verify success with Ethereal');
-      return testTransporter;
-    } catch (testErr: any) {
-      console.error('[EMAIL ERROR] Full error details: Failed to create Ethereal test account:', testErr);
-      activeProvider = 'Direct Fallback Transport';
-      return nodemailer.createTransport({
-        jsonTransport: true,
-      });
+      await transporter.verify();
+      console.log(`[SMTP] Authenticated successfully with ${smtpHost}:${smtpPort} (${smtpUser})`);
+      return transporter;
+    } catch (verifyErr: any) {
+      transporterPromise = null;
+      console.error(`[SMTP ERROR] Verification failed on ${smtpHost}:${smtpPort}:`, verifyErr?.message || verifyErr);
+      throw verifyErr;
     }
   })();
 
@@ -406,17 +369,32 @@ export async function sendEmail(options: {
   console.log(`[EMAIL SEND ATTEMPT] Attachments count: ${attachments ? attachments.length : 0}`);
   console.log(`[EMAIL SEND ATTEMPT] =================================================`);
 
+  const smtpCreds = getSmtpCredentials();
+  const effectiveSenderEmail = (
+    process.env.SENDER_EMAIL ||
+    smtpCreds.smtpUser ||
+    SENDER_EMAIL ||
+    'maisonmilau@gmail.com'
+  ).trim();
+  const htmlBody =
+    html ||
+    buildHtmlWrapper(
+      escapeHtml(subject),
+      escapeHtml(preview),
+      `<pre style="font-family:inherit;white-space:pre-wrap;">${escapeHtml(text)}</pre>`
+    );
+
   const logEntry: EmailLogEntry = {
     id: logId,
     type,
     recipient,
-    sender: `"${SENDER_NAME}" <${SENDER_EMAIL}>`,
+    sender: `"${SENDER_NAME}" <${effectiveSenderEmail}>`,
     subject,
     preview,
     body: text,
-    html,
+    html: htmlBody,
     status: 'queued',
-    provider: activeProvider,
+    provider: hasResendConfig() ? 'Resend API' : activeProvider,
     attempts: 0,
     sentAt: new Date().toISOString(),
   };
@@ -424,119 +402,115 @@ export async function sendEmail(options: {
   emailNotificationLogs.unshift(logEntry);
 
   let lastError: any = null;
-  const maxAttempts = 3;
 
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    logEntry.attempts = attempt;
-    console.log(`[EMAIL SEND ATTEMPT] Dispatch attempt ${attempt}/${maxAttempts} for ${recipient}...`);
+  // 1. Try Resend HTTPS API first when RESEND_API_KEY is configured (works reliably over port 443)
+  const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
+  if (resendApiKey) {
+    logEntry.attempts += 1;
     try {
-      const transporter = await getTransporter();
-      const mailOptions: SendMailOptions = {
-        from: `"${SENDER_NAME}" <${SENDER_EMAIL}>`,
-        to: recipient,
-        replyTo: replyTo || SENDER_EMAIL,
+      const resendFrom = process.env.RESEND_FROM || `${SENDER_NAME} <${effectiveSenderEmail}>`;
+      const payload: Record<string, any> = {
+        from: resendFrom,
+        to: [recipient],
+        reply_to: replyTo || effectiveSenderEmail,
         subject,
         text,
-        html: html || buildHtmlWrapper(subject, preview, `<pre style="font-family:inherit;white-space:pre-wrap;">${text}</pre>`),
-        attachments,
+        html: htmlBody,
       };
-
-      console.log(`[EMAIL STEP 5] sendMail started (attempt ${attempt}/${maxAttempts}) via ${activeProvider} to ${recipient}...`);
-      const info = await transporter.sendMail(mailOptions);
-      logEntry.status = 'sent';
-      logEntry.messageId = info.messageId;
-      logEntry.provider = activeProvider;
-
-      console.log(`[AUTH] EMAIL_SUCCESS: Type=${type}, Recipient=${recipient}, MessageId=${info.messageId}`);
-      console.log(`[EMAIL STEP 6] sendMail success for ${recipient}`);
-      console.log(`[EMAIL STEP 7] Message-ID returned: ${info.messageId}`);
-      if (info.response) {
-        console.log(`[SMTP RESPONSE] ✅ Provider SMTP Response: ${info.response}`);
-      }
-      if (info.accepted) {
-        console.log(`[SMTP ACCEPTED RECIPIENTS] ${JSON.stringify(info.accepted)}`);
-      }
-      if (info.rejected && info.rejected.length > 0) {
-        console.warn(`[SMTP REJECTED RECIPIENTS] ⚠️ ${JSON.stringify(info.rejected)}`);
+      if (attachments && attachments.length > 0) {
+        payload.attachments = attachments
+          .filter((a) => a && a.content)
+          .map((a) => ({
+            filename: a.filename || 'bijlage.pdf',
+            content: Buffer.isBuffer(a.content)
+              ? a.content.toString('base64')
+              : Buffer.from(String(a.content)).toString('base64'),
+          }));
       }
 
-      const previewUrl = nodemailer.getTestMessageUrl(info);
-      if (previewUrl) {
-        logEntry.previewUrl = previewUrl;
-        console.log(`[EMAIL PREVIEW URL] ${previewUrl}`);
-      }
-
-      activityStore.logActivity({
-        type: 'email_sent',
-        title: 'E-mail Verzonden',
-        detail: `${type} · ${recipient}`,
-        status: 'success',
-        metadata: { type, recipient, subject, messageId: info.messageId, provider: activeProvider },
-      }).catch(() => {});
-
-      return logEntry;
-    } catch (err: any) {
-      lastError = err;
-      console.error(`[EMAIL ERROR] Full error details during sendMail (attempt ${attempt}/${maxAttempts}) for ${recipient}:`, {
-        message: err.message,
-        code: err.code,
-        command: err.command,
-        response: err.response,
-        responseCode: err.responseCode,
-        stack: err.stack,
+      const resendRes = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
       });
 
-      if (attempt < maxAttempts) {
-        await new Promise((r) => setTimeout(r, 600 * attempt));
+      const resendJson: any = await resendRes.json().catch(() => ({}));
+      if (resendRes.ok && resendJson?.id) {
+        logEntry.status = 'sent';
+        logEntry.messageId = resendJson.id;
+        logEntry.provider = 'Resend API';
+        console.log(`[EMAIL SUCCESS] Sent via Resend API to ${recipient} (id: ${resendJson.id})`);
+        activityStore.logActivity({
+          type: 'email_sent',
+          title: 'E-mail Verzonden',
+          detail: `${type} · ${recipient}`,
+          status: 'success',
+          metadata: { type, recipient, subject, messageId: resendJson.id, provider: 'Resend API' },
+        }).catch(() => {});
+        return logEntry;
+      }
+
+      lastError = new Error(resendJson?.message || `Resend HTTP ${resendRes.status}`);
+      console.error(`[EMAIL ERROR] Resend API rejected email to ${recipient}:`, lastError.message);
+    } catch (resendErr: any) {
+      lastError = resendErr;
+      console.error(`[EMAIL ERROR] Resend API error for ${recipient}:`, resendErr?.message || resendErr);
+    }
+  }
+
+  // 2. Try configured SMTP server (Gmail / Google Workspace / custom SMTP)
+  if (smtpCreds.smtpUser && smtpCreds.smtpPass) {
+    const maxAttempts = 2;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      logEntry.attempts += 1;
+      try {
+        const transporter = await getTransporter();
+        const mailOptions: SendMailOptions = {
+          from: `"${SENDER_NAME}" <${effectiveSenderEmail}>`,
+          to: recipient,
+          replyTo: replyTo || effectiveSenderEmail,
+          subject,
+          text,
+          html: htmlBody,
+          attachments,
+        };
+
+        const info = await transporter.sendMail(mailOptions);
+        logEntry.status = 'sent';
+        logEntry.messageId = info.messageId;
+        logEntry.provider = activeProvider;
+        console.log(`[EMAIL SUCCESS] Sent via ${activeProvider} to ${recipient} (msgId: ${info.messageId})`);
+
+        activityStore.logActivity({
+          type: 'email_sent',
+          title: 'E-mail Verzonden',
+          detail: `${type} · ${recipient}`,
+          status: 'success',
+          metadata: { type, recipient, subject, messageId: info.messageId, provider: activeProvider },
+        }).catch(() => {});
+
+        return logEntry;
+      } catch (err: any) {
+        lastError = err;
+        console.error(`[EMAIL ERROR] SMTP attempt ${attempt}/${maxAttempts} failed for ${recipient}:`, err?.message || err);
+        if (attempt < maxAttempts) {
+          await new Promise((r) => setTimeout(r, 500 * attempt));
+        }
       }
     }
+  } else if (!resendApiKey) {
+    lastError = new Error(
+      'Geen live e-mailprovider geconfigureerd (ontbrekende SMTP_USER/SMTP_PASS of RESEND_API_KEY in omgevingsvariabelen).'
+    );
   }
 
   logEntry.status = 'failed';
-  logEntry.error = lastError?.message || 'Onbekende fout tijdens transmissie';
-  console.error(`[EMAIL ERROR] Full error details: All ${maxAttempts} attempts failed for recipient: ${recipient}. Final reason: ${logEntry.error}`);
+  logEntry.error = lastError?.message || 'Onbekende fout tijdens e-mailverzending';
+  console.error(`[EMAIL FAILURE] Type=${type}, Recipient=${recipient}, Error=${logEntry.error}`);
 
-  // If primary transport failed (e.g., SMTP authentication rejected), dispatch via fallback test transporter
-  try {
-    console.warn(`[EMAIL FALLBACK] Attempting automatic fallback dispatch to ${recipient}...`);
-    const fbAccount = await nodemailer.createTestAccount();
-    const fbTransporter = nodemailer.createTransport({
-      host: fbAccount.smtp.host,
-      port: fbAccount.smtp.port,
-      secure: fbAccount.smtp.secure,
-      auth: { user: fbAccount.user, pass: fbAccount.pass },
-    });
-    const fbInfo = await fbTransporter.sendMail({
-      from: `"${SENDER_NAME}" <${SENDER_EMAIL}>`,
-      to: recipient,
-      replyTo: replyTo || SENDER_EMAIL,
-      subject,
-      text,
-      html: html || buildHtmlWrapper(subject, preview, `<pre>${text}</pre>`),
-    });
-    logEntry.status = 'sent';
-    logEntry.provider = `Fallback Ethereal (${fbAccount.user})`;
-    logEntry.messageId = fbInfo.messageId;
-    const previewUrl = nodemailer.getTestMessageUrl(fbInfo);
-    if (previewUrl) {
-      logEntry.previewUrl = previewUrl;
-      console.log(`[EMAIL FALLBACK PREVIEW URL] 🔗 ${previewUrl}`);
-    }
-    console.log(`[AUTH] EMAIL_SUCCESS: Type=${type}, Recipient=${recipient}, MessageId=${fbInfo.messageId} (via fallback)`);
-    console.log(`[EMAIL FALLBACK SUCCESS] Email successfully dispatched to ${recipient}`);
-    activityStore.logActivity({
-      type: 'email_sent',
-      title: 'E-mail Verzonden (Fallback)',
-      detail: `${type} · ${recipient}`,
-      status: 'warning',
-      metadata: { type, recipient, subject, messageId: fbInfo.messageId, provider: logEntry.provider },
-    }).catch(() => {});
-    return logEntry;
-  } catch (fbErr: any) {
-    console.error('[EMAIL FALLBACK ERROR] Fallback dispatch also failed:', fbErr);
-  }
-
-  console.log(`[AUTH] EMAIL_FAILURE: Type=${type}, Recipient=${recipient}, Error=${logEntry.error}`);
   activityStore.logActivity({
     type: 'email_failed',
     title: 'E-mail Verzending Mislukt',
@@ -544,6 +518,7 @@ export async function sendEmail(options: {
     status: 'error',
     metadata: { type, recipient, subject, error: logEntry.error },
   }).catch(() => {});
+
   return logEntry;
 }
 
@@ -1016,7 +991,15 @@ function formatEmailGrindSetting(grindOption?: string | null): string {
 /**
  * 5. New Order Confirmation (Customer & Admin)
  */
-export async function sendOrderEmails(order: any, pdfBuffer?: Buffer) {
+export async function sendOrderEmails(
+  order: any,
+  pdfBuffer?: Buffer
+): Promise<{
+  customerSent: boolean;
+  adminSent: boolean;
+  provider?: string;
+  error?: string;
+}> {
   const itemsListText = (order.items || []).map((it: any) => {
     const weight = it.variantWeight || 'N.v.t.';
     const grind = it.selectedColor
@@ -1040,23 +1023,23 @@ export async function sendOrderEmails(order: any, pdfBuffer?: Buffer) {
       <tbody>
         ${(order.items || []).map((it: any) => {
           const grindText = it.selectedColor
-            ? `Kleur: ${it.selectedColor}${it.selectedSize ? ` · Maat: ${it.selectedSize}` : ''}`
-            : formatEmailGrindSetting(it.grindOption);
+            ? `Kleur: ${escapeHtml(it.selectedColor)}${it.selectedSize ? ` · Maat: ${escapeHtml(it.selectedSize)}` : ''}`
+            : escapeHtml(formatEmailGrindSetting(it.grindOption));
           return `
           <tr style="border-bottom:1px solid #f5f5f4;">
             <td style="padding:10px 6px;vertical-align:top;">
-              <div style="font-weight:700;font-size:14px;color:#1c1917;">${it.productName}</div>
+              <div style="font-weight:700;font-size:14px;color:#1c1917;">${escapeHtml(it.productName)}</div>
             </td>
             <td style="padding:10px 6px;font-size:12px;color:#44403c;vertical-align:top;">
-              ${it.variantWeight ? `<div><strong>Gewicht:</strong> ${it.variantWeight}</div>` : ''}
+              ${it.variantWeight ? `<div><strong>Gewicht:</strong> ${escapeHtml(it.variantWeight)}</div>` : ''}
               <div><strong>Maling:</strong> <span style="color:#78350f;font-weight:600;">${grindText}</span></div>
-              ${it.selectedBeans?.length ? `<div style="color:#92400e;font-size:11px;margin-top:2px;">Selectie: ${it.selectedBeans.join(', ')}</div>` : ''}
+              ${it.selectedBeans?.length ? `<div style="color:#92400e;font-size:11px;margin-top:2px;">Selectie: ${escapeHtml(it.selectedBeans.join(', '))}</div>` : ''}
             </td>
             <td style="padding:10px 6px;text-align:center;font-weight:700;font-size:13px;color:#1c1917;vertical-align:top;">
-              ${it.quantity}x
+              ${Number(it.quantity) || 1}x
             </td>
             <td style="padding:10px 6px;text-align:right;font-weight:700;font-size:13px;color:#1c1917;vertical-align:top;">
-              €${((it.unitPrice || 0) * (it.quantity || 1)).toFixed(2)}
+              €${((Number(it.unitPrice) || 0) * (Number(it.quantity) || 1)).toFixed(2)}
             </td>
           </tr>
         `;
@@ -1065,31 +1048,42 @@ export async function sendOrderEmails(order: any, pdfBuffer?: Buffer) {
     </table>
   `;
 
-  const invoiceUrl = `https://www.maison-milau.be/api/invoices/${order.invoiceNumber || order.orderNumber}/pdf`;
+  const baseAppUrl = (process.env.APP_URL || process.env.SITE_URL || 'https://www.maison-milau.be').replace(/\/$/, '');
+  const safeInvoiceId = encodeURIComponent(String(order.invoiceNumber || order.orderNumber || ''));
+  const invoiceUrl = `${baseAppUrl}/api/invoices/${safeInvoiceId}/pdf`;
+
+  const shippingLabel =
+    Number(order.shippingCost || 0) === 0
+      ? 'Gratis'
+      : `€${Number(order.shippingCost || 0).toFixed(2)}`;
+  const paymentStatusLabel =
+    order.status === 'payment_successful'
+      ? 'Betaald via Mollie'
+      : 'In behandeling';
 
   // Customer Confirmation
   const customerSubject = `Bestelbevestiging ${order.orderNumber} · Maison Milau`;
   const customerText = `Beste ${order.customerName},
 
-Hartelijk dank voor uw bestelling bij Maison Milau! Wij hebben uw order ${order.orderNumber} in goede orde ontvangen. Onze meesterbrander selecteert de bonen voor uw bestelling om maximale versheid te garanderen.
+Hartelijk dank voor uw bestelling bij Maison Milau! Uw betaling is goed ontvangen en wij hebben uw order ${order.orderNumber} in goede orde geregistreerd. Onze branderij maakt uw bestelling met veel zorg klaar.
 
 BESTELOVERZICHT:
 Ordernummer: ${order.orderNumber}
 Factuurnummer: ${order.invoiceNumber || 'Gegenereerd'}
 Datum: ${new Date(order.createdAt || Date.now()).toLocaleDateString('nl-BE')}
-Status: ${order.status === 'payment_successful' ? 'Betaald via Bancontact/Mollie' : 'In behandeling'}
+Status: ${paymentStatusLabel}
 
 ARTIKELEN:
 ${itemsListText}
 
 FINANCIEEL OVERZICHT:
-Subtotaal: €${(order.subtotal || 0).toFixed(2)}
-Verzendkosten: €${(order.shippingCost || 0).toFixed(2)}
-Inclusief BTW: €${(order.vatAmount || 0).toFixed(2)}
-TOTAAL: €${(order.total || 0).toFixed(2)}
+Subtotaal: €${(Number(order.subtotal) || 0).toFixed(2)}
+${Number(order.discountAmount || 0) > 0 ? `Korting: -€${Number(order.discountAmount).toFixed(2)}\n` : ''}Verzendkosten: ${shippingLabel}
+Inclusief BTW: €${(Number(order.vatAmount) || 0).toFixed(2)}
+TOTAAL: €${(Number(order.total) || 0).toFixed(2)}
 
 LEVERING:
-Methode: ${order.deliveryMethod || 'Bpost Thuislevering'}
+Methode: ${order.deliveryMethod || 'bpost Thuislevering'}
 Adres: ${order.shippingAddress?.street || ''}, ${order.shippingAddress?.postalCode || ''} ${order.shippingAddress?.city || ''}
 Tracking code: ${order.trackingCode || 'Wordt toegekend bij verzending'}
 
@@ -1099,30 +1093,31 @@ Met vriendelijke groet,
 Laurent Michiels · Maison Milau Ambachtelijke Koffiebranderij`;
 
   const customerHtml = buildHtmlWrapper(
-    `Bestelbevestiging #${order.orderNumber}`,
-    `Bedankt voor uw bestelling van €${(order.total || 0).toFixed(2)}`,
-    `<p>Beste ${order.customerName},</p>
-    <p>Hartelijk dank voor uw aankoop bij Maison Milau. Wij gaan onmiddellijk aan de slag in onze branderij te Oudegem om uw specialty koffiebonen met de hoogste zorg klaar te maken.</p>
+    `Bestelbevestiging #${escapeHtml(order.orderNumber)}`,
+    `Bedankt voor uw bestelling van €${(Number(order.total) || 0).toFixed(2)}`,
+    `<p>Beste ${escapeHtml(order.customerName)},</p>
+    <p>Uw betaling is gelukt en wij hebben uw bestelling goed ontvangen. Wij gaan onmiddellijk aan de slag in onze branderij te Oudegem om uw specialty koffiebonen met de hoogste zorg klaar te maken.</p>
     
     <div class="box">
-      <div style="display:flex;justify-content:space-between;margin-bottom:12px;">
-        <span><strong>Order:</strong> #${order.orderNumber}</span>
-        <span><strong>Factuur:</strong> ${order.invoiceNumber || 'Volgt'}</span>
+      <div style="margin-bottom:12px;">
+        <span style="margin-right:16px;"><strong>Order:</strong> #${escapeHtml(order.orderNumber)}</span>
+        <span><strong>Factuur:</strong> ${escapeHtml(order.invoiceNumber || 'Volgt')}</span>
       </div>
       ${itemsTableHtml}
       <div style="border-top:2px solid #e7e5e4;margin-top:12px;padding-top:12px;text-align:right;">
-        <p style="margin:2px 0;">Subtotaal: €${(order.subtotal || 0).toFixed(2)}</p>
-        <p style="margin:2px 0;">Verzending: €${(order.shippingCost || 0).toFixed(2)}</p>
-        <p style="margin:2px 0;font-size:12px;color:#78716c;">Inbegrepen BTW: €${(order.vatAmount || 0).toFixed(2)}</p>
-        <p style="margin:6px 0 0 0;font-size:18px;font-weight:700;color:#78350f;">Totaalbedrag: €${(order.total || 0).toFixed(2)}</p>
+        <p style="margin:2px 0;">Subtotaal: €${(Number(order.subtotal) || 0).toFixed(2)}</p>
+        ${Number(order.discountAmount || 0) > 0 ? `<p style="margin:2px 0;color:#065f46;">Korting: -€${Number(order.discountAmount).toFixed(2)}</p>` : ''}
+        <p style="margin:2px 0;">Verzending: ${escapeHtml(shippingLabel)}</p>
+        <p style="margin:2px 0;font-size:12px;color:#78716c;">Inbegrepen BTW: €${(Number(order.vatAmount) || 0).toFixed(2)}</p>
+        <p style="margin:6px 0 0 0;font-size:18px;font-weight:700;color:#78350f;">Totaalbedrag: €${(Number(order.total) || 0).toFixed(2)}</p>
       </div>
     </div>
 
     <div class="box">
       <p style="margin-top:0;font-weight:600;">Leveringsinformatie:</p>
-      <p style="margin:4px 0;"><strong>Methode:</strong> ${order.deliveryMethod || 'Bpost Thuislevering'}</p>
-      ${order.shippingAddress?.street ? `<p style="margin:4px 0;"><strong>Adres:</strong> ${order.shippingAddress.street}, ${order.shippingAddress.postalCode} ${order.shippingAddress.city}</p>` : ''}
-      <p style="margin:4px 0;"><strong>Tracking:</strong> ${order.trackingCode || 'Ontvangt u per e-mail zodra uw pakket is aangemeld bij bpost'}</p>
+      <p style="margin:4px 0;"><strong>Methode:</strong> ${escapeHtml(order.deliveryMethod || 'bpost Thuislevering')}</p>
+      ${order.shippingAddress?.street ? `<p style="margin:4px 0;"><strong>Adres:</strong> ${escapeHtml(order.shippingAddress.street)}, ${escapeHtml(order.shippingAddress.postalCode)} ${escapeHtml(order.shippingAddress.city)}</p>` : ''}
+      <p style="margin:4px 0;"><strong>Status:</strong> ${escapeHtml(paymentStatusLabel)}</p>
     </div>
 
     <div style="text-align:center;margin:24px 0;">
@@ -1140,7 +1135,7 @@ Laurent Michiels · Maison Milau Ambachtelijke Koffiebranderij`;
       ]
     : undefined;
 
-  await sendEmail({
+  const customerLog = await sendEmail({
     type: 'order_confirmation_customer',
     recipient: order.customerEmail,
     subject: customerSubject,
@@ -1150,17 +1145,17 @@ Laurent Michiels · Maison Milau Ambachtelijke Koffiebranderij`;
     attachments: invoiceAttachment,
   });
 
-  // Admin Notification
-  const adminSubject = `[Nieuwe Bestelling #${order.orderNumber}] €${(order.total || 0).toFixed(2)} door ${order.customerName}`;
+  // Admin Notification(s)
+  const adminSubject = `[Nieuwe Bestelling #${order.orderNumber}] €${(Number(order.total) || 0).toFixed(2)} door ${order.customerName}`;
   const adminText = `Beste Laurent,
 
-Er is zojuist een nieuwe bestelling geplaatst op maison-milau.be:
+Er is zojuist een nieuwe betaalde bestelling geplaatst bij Maison Milau:
 
 Ordernummer: ${order.orderNumber}
 Klant: ${order.customerName} (${order.customerEmail})
 Telefoon: ${order.customerPhone || 'Niet opgegeven'}
-Totaalbedrag: €${(order.total || 0).toFixed(2)}
-Betaalstatus: ${order.status}
+Totaalbedrag: €${(Number(order.total) || 0).toFixed(2)}
+Betaalstatus: ${paymentStatusLabel}
 Leveringsmethode: ${order.deliveryMethod}
 
 Bestelde artikelen:
@@ -1171,16 +1166,56 @@ ${order.shippingAddress?.street || 'N/A'}
 ${order.shippingAddress?.postalCode || ''} ${order.shippingAddress?.city || ''}
 ${order.shippingAddress?.country || 'België'}
 
-Controleer de bestelling in het admin panel: https://www.maison-milau.be/admin`;
+Controleer de bestelling in het admin panel: ${baseAppUrl}/admin`;
 
-  await sendEmail({
-    type: 'order_notification_admin',
-    recipient: WEBOWNER_EMAIL,
-    subject: adminSubject,
-    preview: `Nieuwe bestelling #${order.orderNumber} (€${(order.total || 0).toFixed(2)})`,
-    text: adminText,
-    attachments: invoiceAttachment,
-  });
+  const adminHtml = buildHtmlWrapper(
+    `Nieuwe Bestelling #${escapeHtml(order.orderNumber)}`,
+    `€${(Number(order.total) || 0).toFixed(2)} door ${escapeHtml(order.customerName)}`,
+    `<p>Beste Laurent,</p>
+    <p>Er is zojuist een nieuwe bestelling binnengekomen en <strong>${escapeHtml(paymentStatusLabel)}</strong>:</p>
+    <div class="box">
+      <p style="margin:3px 0;"><strong>Ordernummer:</strong> #${escapeHtml(order.orderNumber)}</p>
+      <p style="margin:3px 0;"><strong>Klant:</strong> ${escapeHtml(order.customerName)} (${escapeHtml(order.customerEmail)})</p>
+      <p style="margin:3px 0;"><strong>Telefoon:</strong> ${escapeHtml(order.customerPhone || 'Niet opgegeven')}</p>
+      <p style="margin:3px 0;"><strong>Levermethode:</strong> ${escapeHtml(order.deliveryMethod || 'bpost Thuislevering')}</p>
+      <p style="margin:3px 0;"><strong>Adres:</strong> ${escapeHtml(order.shippingAddress?.street || '')}, ${escapeHtml(order.shippingAddress?.postalCode || '')} ${escapeHtml(order.shippingAddress?.city || '')}</p>
+      ${itemsTableHtml}
+      <p style="margin:8px 0 0 0;font-size:16px;font-weight:700;color:#78350f;text-align:right;">Totaal: €${(Number(order.total) || 0).toFixed(2)}</p>
+    </div>
+    <div style="text-align:center;margin:20px 0;">
+      <a href="${baseAppUrl}/admin" class="btn">Open Admin Overzicht</a>
+    </div>`
+  );
+
+  const adminRecipients = getAdminRecipients();
+  let adminSent = false;
+  let lastAdminError: string | undefined;
+  let adminProvider: string | undefined;
+
+  for (const adminRecipient of adminRecipients) {
+    const adminLog = await sendEmail({
+      type: 'order_notification_admin',
+      recipient: adminRecipient,
+      subject: adminSubject,
+      preview: `Nieuwe bestelling #${order.orderNumber} (€${(Number(order.total) || 0).toFixed(2)})`,
+      text: adminText,
+      html: adminHtml,
+      attachments: invoiceAttachment,
+    });
+    if (adminLog.status === 'sent') {
+      adminSent = true;
+      adminProvider = adminLog.provider;
+    } else {
+      lastAdminError = adminLog.error;
+    }
+  }
+
+  return {
+    customerSent: customerLog.status === 'sent',
+    adminSent,
+    provider: customerLog.status === 'sent' ? customerLog.provider : adminProvider,
+    error: customerLog.error || lastAdminError,
+  };
 }
 
 /**

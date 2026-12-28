@@ -1039,6 +1039,201 @@ app.post('/api/mollie/test-pipeline', async (req: Request, res: Response) => {
   }
 });
 
+const ORDER_CONFIRMATION_SECRET =
+  process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const inFlightPaymentConfirmations = new Set<string>();
+
+function createOrderConfirmationToken(
+  orderId: string,
+  orderNumber: string,
+  createdAt: string
+): string {
+  return crypto
+    .createHmac('sha256', ORDER_CONFIRMATION_SECRET)
+    .update(`${orderId}|${orderNumber}|${createdAt}`)
+    .digest('hex');
+}
+
+function verifyOrderConfirmationToken(
+  order: any,
+  token: string | undefined | null
+): boolean {
+  if (!order || !token || typeof token !== 'string') return false;
+  if (!/^[0-9a-f]{64}$/i.test(token)) return false;
+  const expected = createOrderConfirmationToken(
+    String(order.id || ''),
+    String(order.orderNumber || ''),
+    String(order.createdAt || '')
+  );
+  const actualBuf = Buffer.from(token.toLowerCase(), 'utf8');
+  const expectedBuf = Buffer.from(expected.toLowerCase(), 'utf8');
+  if (actualBuf.length !== expectedBuf.length) return false;
+  return crypto.timingSafeEqual(actualBuf, expectedBuf);
+}
+
+function isLocalOrigin(origin: string): boolean {
+  try {
+    const parsed = new URL(origin);
+    return (
+      parsed.hostname === 'localhost' ||
+      parsed.hostname === '127.0.0.1' ||
+      parsed.hostname === '0.0.0.0'
+    );
+  } catch {
+    return true;
+  }
+}
+
+function resolvePublicOrigin(
+  req: Request | undefined,
+  fallbackUrl?: string,
+  registeredDomain = 'https://www.maison-milau.be'
+): string {
+  const candidates: string[] = [];
+  if (fallbackUrl) {
+    try {
+      const parsed = new URL(fallbackUrl);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        candidates.push(parsed.origin);
+      }
+    } catch {
+      // ignore invalid URL
+    }
+  }
+  if (req) {
+    const fwdProtoRaw = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+    const fwdHostRaw = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+    if (fwdHostRaw) {
+      const proto = fwdProtoRaw === 'https' || fwdProtoRaw === 'http' ? fwdProtoRaw : 'https';
+      candidates.push(`${proto}://${fwdHostRaw}`);
+    }
+  }
+  if (process.env.APP_URL) {
+    try {
+      candidates.push(new URL(process.env.APP_URL).origin);
+    } catch {
+      // ignore
+    }
+  }
+  if (process.env.SITE_URL) {
+    try {
+      candidates.push(new URL(process.env.SITE_URL).origin);
+    } catch {
+      // ignore
+    }
+  }
+
+  const publicHttps = candidates.find((c) => c.startsWith('https://') && !isLocalOrigin(c));
+  if (publicHttps) return publicHttps.replace(/\/$/, '');
+
+  const nonLocal = candidates.find((c) => !isLocalOrigin(c));
+  if (nonLocal) return nonLocal.replace(/\/$/, '');
+
+  if (candidates.length > 0) return candidates[0].replace(/\/$/, '');
+  return registeredDomain.replace(/\/$/, '');
+}
+
+function appendCheckoutParams(
+  baseUrl: string,
+  params: Record<string, string>,
+  fallbackOrigin: string
+): string {
+  try {
+    const url = new URL(baseUrl, fallbackOrigin);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+      throw new Error('Unsupported URL protocol');
+    }
+    for (const [key, value] of Object.entries(params)) {
+      url.searchParams.set(key, value);
+    }
+    return url.toString();
+  } catch {
+    const fallback = new URL('/checkout', fallbackOrigin);
+    for (const [key, value] of Object.entries(params)) {
+      fallback.searchParams.set(key, value);
+    }
+    return fallback.toString();
+  }
+}
+
+function sanitizeOrderForConfirmation(order: any) {
+  if (!order) return null;
+  return {
+    id: order.id,
+    orderNumber: order.orderNumber,
+    invoiceNumber: order.invoiceNumber,
+    customerName: order.customerName,
+    customerEmail: order.customerEmail,
+    deliveryMethod: order.deliveryMethod,
+    shippingAddress: order.shippingAddress,
+    items: Array.isArray(order.items) ? order.items : [],
+    subtotal: Number(order.subtotal || 0),
+    discountCode: order.discountCode || '',
+    discountAmount: Number(order.discountAmount || 0),
+    vatAmount: Number(order.vatAmount || 0),
+    shippingCost: Number(order.shippingCost || 0),
+    total: Number(order.total || 0),
+    status: order.status,
+    paymentMethod: order.paymentMethod || 'Mollie',
+    trackingCode: order.trackingCode || '',
+    confirmationEmailSent: Boolean(order.confirmationEmailSent),
+    createdAt: order.createdAt,
+  };
+}
+
+async function dispatchOrderConfirmationEmail(
+  order: any,
+  invoiceRecord?: any
+): Promise<{ customerSent: boolean; adminSent: boolean; provider?: string; error?: string }> {
+  let pdfBuffer: Buffer | undefined;
+  try {
+    const invRecord = invoiceRecord || (await orderStore.getInvoiceByOrderId(order.id)) || undefined;
+    const fullInvoiceData = buildFullInvoiceData(invRecord, order);
+    pdfBuffer = await generateInvoicePdfBuffer(fullInvoiceData);
+  } catch (pdfErr: any) {
+    console.error('[INVOICE PDF ERROR] Kon factuur-PDF niet genereren voor e-mail (e-mail wordt toch verstuurd):', pdfErr?.message || pdfErr);
+  }
+
+  try {
+    const emailRes = await sendOrderEmails(order, pdfBuffer);
+    if (emailRes.customerSent || emailRes.adminSent) {
+      order.confirmationEmailSent = true;
+      await orderStore.updateOrder(order.id, { confirmationEmailSent: true });
+      syncOrdersAndInvoicesFromStore();
+      console.log(
+        `[EMAIL SUCCESS] Bevestigingsmails voor #${order.orderNumber} (klant=${emailRes.customerSent}, admin=${emailRes.adminSent}, provider=${emailRes.provider || 'onbekend'})`
+      );
+    } else {
+      console.error(
+        `[EMAIL FAILED] Geen bevestigingsmail verzonden voor #${order.orderNumber}: ${emailRes.error || 'Onbekende fout'}`
+      );
+    }
+    return emailRes;
+  } catch (emailErr: any) {
+    console.error('[EMAIL ERROR] Orderbevestigingsmail mislukt:', emailErr?.message || emailErr);
+    return {
+      customerSent: false,
+      adminSent: false,
+      error: emailErr?.message || 'Onbekende e-mailfout',
+    };
+  }
+}
+
+async function updateFailedMollieStatus(
+  order: any,
+  nextStatus: 'payment_cancelled' | 'payment_expired' | 'payment_failed',
+  reason: string
+): Promise<void> {
+  if (!order) return;
+  const alreadySameStatus = order.status === nextStatus;
+  if (order.status === 'payment_successful') return;
+  order.status = nextStatus;
+  await orderStore.updateOrder(order.id, { status: nextStatus });
+  if (!alreadySameStatus) {
+    sendFailedPaymentEmail(order, reason).catch((e) => console.error('[EMAIL ERROR] Failed payment email:', e));
+  }
+}
+
 // Shared Order & Payment Creation Function
 async function handleCreateOrderAndPayment(payload: any, req: Request) {
   let items = payload.items || payload.orderData?.items || [];
@@ -1103,15 +1298,30 @@ async function handleCreateOrderAndPayment(payload: any, req: Request) {
   const total = Math.max(0, subtotal - discountAmount) + shippingCost;
   const vatAmount = Number((((subtotal / 1.06) * 0.06) + ((shippingCost / 1.21) * 0.21)).toFixed(2));
 
-  const orderId = `ord-${Date.now().toString().slice(-4)}`;
-  const orderNumber = `MM-2026-${Date.now().toString().slice(-4)}`;
-  const invoiceNumber = `INV-2026-${Date.now().toString().slice(-4)}`;
+  const uniqueSuffix = `${Date.now().toString().slice(-6)}-${crypto.randomBytes(2).toString('hex')}`;
+  const orderId = `ord-${uniqueSuffix}`;
+  const orderNumber = `MM-2026-${uniqueSuffix.toUpperCase()}`;
+  const invoiceNumber = `INV-2026-${uniqueSuffix.toUpperCase()}`;
+  const orderCreatedAt = new Date().toISOString();
+  const confirmationToken = createOrderConfirmationToken(orderId, orderNumber, orderCreatedAt);
 
   const apiKey = process.env.MOLLIE_API_KEY || '';
   const isKeyValid = Boolean(apiKey && (apiKey.startsWith('live_') || apiKey.startsWith('test_')) && apiKey.length >= 25);
 
+  const publicOrigin = resolvePublicOrigin(req, payload.redirectUrl);
+  const finalRedirectUrl = appendCheckoutParams(
+    payload.redirectUrl || `${publicOrigin}/checkout`,
+    { orderId, token: confirmationToken, status: 'success' },
+    publicOrigin
+  );
+  const finalCancelUrl = appendCheckoutParams(
+    payload.cancelUrl || `${publicOrigin}/checkout`,
+    { orderId, token: confirmationToken, status: 'cancelled' },
+    publicOrigin
+  );
+
   let realMolliePayment: any = null;
-  let checkoutUrl = payload.redirectUrl ? `${payload.redirectUrl}${payload.redirectUrl.includes('?') ? '&' : '?'}orderId=${orderId}` : `/checkout?orderId=${orderId}&status=success`;
+  let checkoutUrl = finalRedirectUrl;
   let molliePaymentId = `sim_${Date.now()}`;
 
   // Call Mollie API via official @mollie/api-client if MOLLIE_API_KEY is configured
@@ -1120,8 +1330,22 @@ async function handleCreateOrderAndPayment(payload: any, req: Request) {
       const mollieClient = getMollieClient(apiKey);
       const profile = await getMollieProfileInfo(apiKey);
       const registeredDomain = profile?.website?.replace(/\/$/, '') || 'https://www.maison-milau.be';
-      const redirectUrl = payload.redirectUrl || `${registeredDomain}/checkout?orderId=${orderId}&status=success`;
-      const webhookUrl = payload.webhookUrl || `${registeredDomain}/api/mollie/webhook`;
+      const redirectOrigin = resolvePublicOrigin(req, payload.redirectUrl, registeredDomain);
+      const redirectUrl = appendCheckoutParams(
+        payload.redirectUrl || `${redirectOrigin}/checkout`,
+        { orderId, token: confirmationToken, status: 'success' },
+        redirectOrigin
+      );
+      const cancelUrl = appendCheckoutParams(
+        payload.cancelUrl || `${redirectOrigin}/checkout`,
+        { orderId, token: confirmationToken, status: 'cancelled' },
+        redirectOrigin
+      );
+      const webhookUrl =
+        payload.webhookUrl ||
+        (redirectOrigin.startsWith('https://') && !isLocalOrigin(redirectOrigin)
+          ? `${redirectOrigin}/api/mollie/webhook`
+          : `${registeredDomain}/api/mollie/webhook`);
 
       // Map method to Mollie API method if specified
       let mollieMethod: any = undefined;
@@ -1138,6 +1362,8 @@ async function handleCreateOrderAndPayment(payload: any, req: Request) {
         console.log(`Mollie Mode:\n${detectedMode}`);
         console.log(`API Key Prefix: ${apiKey.slice(0, 8)}... (len: ${apiKey.length})`);
         console.log(`[Mollie SDK] Creating payment for ${orderNumber}, amount: €${total.toFixed(2)}`);
+        console.log(`[Mollie SDK] redirectUrl: ${redirectUrl}`);
+        console.log(`[Mollie SDK] webhookUrl: ${webhookUrl}`);
         console.log(`========================================\n`);
 
         const paymentParams: any = {
@@ -1147,6 +1373,7 @@ async function handleCreateOrderAndPayment(payload: any, req: Request) {
           },
           description: payload.description || `Maison Milau - Bestelling ${orderNumber}`,
           redirectUrl,
+          cancelUrl,
           webhookUrl,
           metadata: {
             orderId,
@@ -1156,10 +1383,6 @@ async function handleCreateOrderAndPayment(payload: any, req: Request) {
             ...(payload.metadata || {}),
           },
         };
-
-        if (payload.cancelUrl) {
-          paymentParams.cancelUrl = payload.cancelUrl;
-        }
 
         if (mollieMethod) {
           paymentParams.method = mollieMethod;
@@ -1178,6 +1401,7 @@ async function handleCreateOrderAndPayment(payload: any, req: Request) {
     } catch (mollieErr: any) {
       console.error('[Mollie SDK Payment Error]', mollieErr.message);
       // If live credentials are in verification mode, retain simulated checkoutUrl for preview stability
+      checkoutUrl = finalRedirectUrl;
     }
   }
 
@@ -1225,7 +1449,7 @@ async function handleCreateOrderAndPayment(payload: any, req: Request) {
     invoiceNumber,
     invoiceId: invoiceNumber,
     confirmationEmailSent: false,
-    createdAt: new Date().toISOString(),
+    createdAt: orderCreatedAt,
   };
 
   // Persist order in production PostgreSQL / SQLite orderStore
@@ -1240,7 +1464,7 @@ async function handleCreateOrderAndPayment(payload: any, req: Request) {
 
   // Create associated invoice
   const newInvoice = {
-    id: `inv-${Date.now().toString().slice(-4)}`,
+    id: `inv-${uniqueSuffix}`,
     invoiceNumber,
     orderId,
     customerName: newOrder.customerName,
@@ -1336,17 +1560,15 @@ async function handleCreateOrderAndPayment(payload: any, req: Request) {
 
   console.log(`\n========================================\n[ORDER DISPATCHING]\nBestemmeling: ${newOrder.customerEmail}\nOrder: ${newOrder.orderNumber} (Factuur: ${newOrder.invoiceNumber})\nTotaal: €${newOrder.total.toFixed(2)}\nArtikelen:\n${emailItemLines}\nLeveringsmethode: ${newOrder.deliveryMethod}\n========================================\n`);
 
-  // Generate real PDF invoice buffer and dispatch live order confirmation emails with PDF attached
-  try {
-    const fullInvoiceData = buildFullInvoiceData(newInvoice, newOrder);
-    const pdfBuffer = await generateInvoicePdfBuffer(fullInvoiceData);
-    await sendOrderEmails(newOrder, pdfBuffer);
-    newOrder.confirmationEmailSent = true;
-    await orderStore.updateOrder(newOrder.id, { confirmationEmailSent: true });
-    syncOrdersAndInvoicesFromStore();
-    console.log(`[EMAIL SUCCESS] Order confirmation email and PDF sent to ${newOrder.customerEmail} and admin.`);
-  } catch (emailErr) {
-    console.error('[EMAIL ERROR] Failed to send order emails upon creation:', emailErr);
+  // Only send order confirmation emails immediately for non-Mollie / instant orders.
+  // For real Mollie payments, emails are dispatched in processSuccessfulPayment once Mollie confirms 'paid'.
+  let emailStatus: { customerSent: boolean; adminSent: boolean; provider?: string; error?: string } | undefined;
+  if (!realMolliePayment) {
+    emailStatus = await dispatchOrderConfirmationEmail(newOrder, newInvoice);
+  } else {
+    console.log(
+      `[EMAIL DEFERRED] Bestelling #${newOrder.orderNumber} wacht op Mollie betalingsbevestiging voordat bevestigingsmails worden verzonden.`
+    );
   }
 
   // If order contains a subscription item, register subscription and send subscription email
@@ -1379,9 +1601,11 @@ async function handleCreateOrderAndPayment(payload: any, req: Request) {
     orderId: newOrder.id,
     orderNumber: newOrder.orderNumber,
     invoiceNumber: newOrder.invoiceNumber,
+    confirmationToken,
     molliePaymentId,
     checkoutUrl,
     isRealMollie: Boolean(realMolliePayment),
+    emailStatus,
     data: newOrder,
   };
 }
@@ -1504,7 +1728,9 @@ app.post('/api/mollie/create-payment', async (req: Request, res: Response) => {
       orderId: result.orderId,
       orderNumber: result.orderNumber,
       invoiceNumber: result.invoiceNumber,
+      confirmationToken: result.confirmationToken,
       isRealMollie: result.isRealMollie,
+      emailStatus: result.emailStatus,
       data: result.data,
     });
   } catch (error: any) {
@@ -1523,7 +1749,9 @@ app.post('/api/create-payment', async (req: Request, res: Response) => {
       orderId: result.orderId,
       orderNumber: result.orderNumber,
       invoiceNumber: result.invoiceNumber,
+      confirmationToken: result.confirmationToken,
       isRealMollie: result.isRealMollie,
+      emailStatus: result.emailStatus,
       data: result.data,
     });
   } catch (error: any) {
@@ -1531,89 +1759,218 @@ app.post('/api/create-payment', async (req: Request, res: Response) => {
   }
 });
 
-// Process successful payment, persist order/invoice, update customer metrics, and ensure emails are sent
-async function processSuccessfulPayment(order: any, paymentId?: string): Promise<void> {
-  if (!order) return;
-  order.status = 'payment_successful';
-  if (paymentId && !order.molliePaymentId) {
-    order.molliePaymentId = paymentId;
-  }
-  await orderStore.updateOrder(order.id, {
-    status: 'payment_successful',
-    molliePaymentId: order.molliePaymentId,
-  });
+// Process successful payment, persist order/invoice, update customer metrics (idempotent), and send confirmation emails
+async function processSuccessfulPayment(
+  order: any,
+  paymentId?: string
+): Promise<{
+  wasAlreadyPaid: boolean;
+  emailStatus?: { customerSent: boolean; adminSent: boolean; provider?: string; error?: string };
+}> {
+  if (!order) return { wasAlreadyPaid: false };
 
-  const invoice = invoices.find((inv) => inv.orderId === order.id || inv.invoiceNumber === order.invoiceNumber);
-  if (invoice) {
-    invoice.status = 'paid';
-    await orderStore.updateInvoice(invoice.id, { status: 'paid' });
+  if (inFlightPaymentConfirmations.has(order.id)) {
+    return { wasAlreadyPaid: order.status === 'payment_successful' };
   }
-  syncOrdersAndInvoicesFromStore();
 
-  // 1. Update customer record in datastore (totalOrders, totalSpent, loyaltyPoints, addresses)
+  inFlightPaymentConfirmations.add(order.id);
   try {
-    let customer = order.userId ? await authStore.getUserById(order.userId) : null;
-    if (!customer && order.customerEmail) {
-      customer = await authStore.getUserByEmail(order.customerEmail);
+    const latestOrder = (await orderStore.getOrderById(order.id)) || order;
+    const wasAlreadyPaid = latestOrder.status === 'payment_successful';
+    order.status = 'payment_successful';
+    order.confirmationEmailSent = Boolean(latestOrder.confirmationEmailSent || order.confirmationEmailSent);
+
+    if (paymentId && !order.molliePaymentId) {
+      order.molliePaymentId = paymentId;
     }
-    if (customer) {
-      // Ensure order is linked to customer userId if not already set
-      if (!order.userId) {
-        order.userId = customer.id;
-        await orderStore.updateOrder(order.id, { userId: customer.id });
-      }
 
-      const currentOrders = (customer.totalOrders || 0) + 1;
-      const currentSpent = (customer.totalSpent || 0) + (order.total || 0);
-      const earnedPoints = Math.floor(order.total || 0);
-      const newPoints = (customer.loyaltyPoints || 0) + earnedPoints;
-
-      let updatedAddresses = Array.isArray(customer.addresses) ? [...customer.addresses] : [];
-      if (order.shippingAddress && order.shippingAddress.street) {
-        const hasStreet = updatedAddresses.some((a) => a.street?.toLowerCase() === order.shippingAddress.street?.toLowerCase());
-        if (!hasStreet) {
-          updatedAddresses.push({
-            id: `addr-${Date.now()}`,
-            label: updatedAddresses.length === 0 ? 'Standaard' : 'Afleveradres',
-            street: order.shippingAddress.street,
-            city: order.shippingAddress.city,
-            postalCode: order.shippingAddress.postalCode,
-            country: order.shippingAddress.country || 'België',
-            isDefault: updatedAddresses.length === 0,
-          });
-        }
-      }
-
-      await authStore.updateUser(customer.id, {
-        totalOrders: currentOrders,
-        totalSpent: currentSpent,
-        loyaltyPoints: newPoints,
-        addresses: updatedAddresses,
-        lastOrderDate: new Date().toISOString(),
+    if (!wasAlreadyPaid) {
+      await orderStore.updateOrder(order.id, {
+        status: 'payment_successful',
+        molliePaymentId: order.molliePaymentId,
       });
-      loadUsersFromDisk(true);
-      console.log(`[CUSTOMER UPDATE] Customer ${customer.email} updated upon payment: ${currentOrders} orders, €${currentSpent.toFixed(2)}, ${newPoints} pts`);
     }
-  } catch (custErr) {
-    console.error('[CUSTOMER UPDATE ERROR]', custErr);
-  }
 
-  // 2. Dispatch order confirmation email and PDF if not yet sent
-  if (!order.confirmationEmailSent) {
-    try {
-      const invRecord = (await orderStore.getInvoiceByOrderId(order.id)) || invoice;
-      const fullInvoiceData = buildFullInvoiceData(invRecord, order);
-      const pdfBuffer = await generateInvoicePdfBuffer(fullInvoiceData);
-      await sendOrderEmails(order, pdfBuffer);
-      order.confirmationEmailSent = true;
-      await orderStore.updateOrder(order.id, { confirmationEmailSent: true });
-      syncOrdersAndInvoicesFromStore();
-      console.log(`[EMAIL SUCCESS] Order confirmation email and PDF sent upon payment confirmation for #${order.orderNumber}`);
-    } catch (emailErr) {
-      console.error('[EMAIL ERROR] Payment confirmation email dispatch failed:', emailErr);
+    const invoice =
+      invoices.find((inv) => inv.orderId === order.id || inv.invoiceNumber === order.invoiceNumber) ||
+      (await orderStore.getInvoiceByOrderId(order.id));
+    if (invoice && invoice.status !== 'paid') {
+      invoice.status = 'paid';
+      await orderStore.updateInvoice(invoice.id, { status: 'paid' });
     }
+    syncOrdersAndInvoicesFromStore();
+
+    // 1. Update customer record ONLY once per paid order
+    if (!wasAlreadyPaid) {
+      try {
+        let customer = order.userId ? await authStore.getUserById(order.userId) : null;
+        if (!customer && order.customerEmail) {
+          customer = await authStore.getUserByEmail(order.customerEmail);
+        }
+        if (customer) {
+          if (!order.userId) {
+            order.userId = customer.id;
+            await orderStore.updateOrder(order.id, { userId: customer.id });
+          }
+
+          const currentOrders = (customer.totalOrders || 0) + 1;
+          const currentSpent = (customer.totalSpent || 0) + (order.total || 0);
+          const earnedPoints = Math.floor(order.total || 0);
+          const newPoints = (customer.loyaltyPoints || 0) + earnedPoints;
+
+          let updatedAddresses = Array.isArray(customer.addresses) ? [...customer.addresses] : [];
+          if (order.shippingAddress && order.shippingAddress.street) {
+            const hasStreet = updatedAddresses.some(
+              (a) => a.street?.toLowerCase() === order.shippingAddress.street?.toLowerCase()
+            );
+            if (!hasStreet) {
+              updatedAddresses.push({
+                id: `addr-${Date.now()}`,
+                label: updatedAddresses.length === 0 ? 'Standaard' : 'Afleveradres',
+                street: order.shippingAddress.street,
+                city: order.shippingAddress.city,
+                postalCode: order.shippingAddress.postalCode,
+                country: order.shippingAddress.country || 'België',
+                isDefault: updatedAddresses.length === 0,
+              });
+            }
+          }
+
+          await authStore.updateUser(customer.id, {
+            totalOrders: currentOrders,
+            totalSpent: currentSpent,
+            loyaltyPoints: newPoints,
+            addresses: updatedAddresses,
+            lastOrderDate: new Date().toISOString(),
+          });
+          loadUsersFromDisk(true);
+          console.log(
+            `[CUSTOMER UPDATE] Customer ${customer.email} updated upon payment: ${currentOrders} orders, €${currentSpent.toFixed(2)}, ${newPoints} pts`
+          );
+        }
+      } catch (custErr) {
+        console.error('[CUSTOMER UPDATE ERROR]', custErr);
+      }
+    }
+
+    // 2. Dispatch order confirmation email and PDF if not yet successfully sent
+    let emailStatus:
+      | { customerSent: boolean; adminSent: boolean; provider?: string; error?: string }
+      | undefined;
+    if (!order.confirmationEmailSent) {
+      emailStatus = await dispatchOrderConfirmationEmail(order, invoice || undefined);
+    }
+
+    return { wasAlreadyPaid, emailStatus };
+  } finally {
+    inFlightPaymentConfirmations.delete(order.id);
   }
 }
+
+// Guest & authenticated order confirmation verification endpoint (called on Mollie return)
+app.get('/api/checkout/order-confirmation/:orderId', async (req: Request, res: Response) => {
+  const rawOrderId = String(req.params.orderId || '').trim();
+  const tokenParam = typeof req.query.token === 'string' ? req.query.token.trim() : '';
+
+  if (!rawOrderId) {
+    return res.status(400).json({ success: false, error: 'Bestelnummer ontbreekt.' });
+  }
+
+  let order = await orderStore.getOrderById(rawOrderId);
+  if (!order) {
+    const liveOrders = await orderStore.getAllOrders();
+    orders = liveOrders;
+    order =
+      liveOrders.find((o) => o.id === rawOrderId || o.orderNumber === rawOrderId) || null;
+  }
+
+  if (!order) {
+    return res.status(404).json({ success: false, error: 'Bestelling niet gevonden.' });
+  }
+
+  const hasValidToken = verifyOrderConfirmationToken(order, tokenParam);
+  let user = getAuthenticatedUser(req);
+  if (!user) {
+    user = await getAuthenticatedUserAsync(req);
+  }
+  const hasUserAccess = Boolean(user && userCanAccessOrder(user, order));
+
+  if (!hasValidToken && !hasUserAccess) {
+    return res.status(403).json({
+      success: false,
+      error: 'Kon deze orderbevestiging niet verifiëren. Log in op uw account om uw bestelling te bekijken.',
+    });
+  }
+
+  const apiKey = process.env.MOLLIE_API_KEY || '';
+  const hasMollieKey = Boolean(
+    apiKey && (apiKey.startsWith('live_') || apiKey.startsWith('test_')) && apiKey.length >= 25
+  );
+
+  let paymentState: 'paid' | 'pending' | 'cancelled' | 'expired' | 'failed' = 'pending';
+  let emailStatus:
+    | { customerSent: boolean; adminSent: boolean; provider?: string; error?: string }
+    | undefined;
+
+  if (
+    hasMollieKey &&
+    order.molliePaymentId &&
+    String(order.molliePaymentId).startsWith('tr_') &&
+    order.status !== 'payment_successful'
+  ) {
+    try {
+      const mollieRes = await fetch(
+        `https://api.mollie.com/v2/payments/${encodeURIComponent(order.molliePaymentId)}`,
+        {
+          headers: { Authorization: `Bearer ${apiKey}` },
+        }
+      );
+      if (mollieRes.ok) {
+        const paymentData = await mollieRes.json();
+        if (paymentData.status === 'paid') {
+          const result = await processSuccessfulPayment(order, order.molliePaymentId);
+          emailStatus = result.emailStatus;
+          paymentState = 'paid';
+        } else if (paymentData.status === 'canceled') {
+          await updateFailedMollieStatus(order, 'payment_cancelled', 'Betaling geannuleerd in checkout');
+          paymentState = 'cancelled';
+        } else if (paymentData.status === 'expired') {
+          await updateFailedMollieStatus(order, 'payment_expired', 'Betalingssessie verlopen');
+          paymentState = 'expired';
+        } else if (paymentData.status === 'failed') {
+          await updateFailedMollieStatus(order, 'payment_failed', 'Betaling geweigerd door bank/kaartuitgever');
+          paymentState = 'failed';
+        } else {
+          paymentState = 'pending';
+        }
+        syncOrdersAndInvoicesFromStore();
+      }
+    } catch (err: any) {
+      console.error('[ORDER CONFIRMATION MOLLIE CHECK ERROR]', err?.message || err);
+    }
+  } else if (order.status === 'payment_successful') {
+    paymentState = 'paid';
+    if (!order.confirmationEmailSent) {
+      const result = await processSuccessfulPayment(order, order.molliePaymentId);
+      emailStatus = result.emailStatus;
+    }
+  } else if (order.status === 'payment_cancelled') {
+    paymentState = 'cancelled';
+  } else if (order.status === 'payment_expired') {
+    paymentState = 'expired';
+  } else if (order.status === 'payment_failed') {
+    paymentState = 'failed';
+  } else {
+    paymentState = 'pending';
+  }
+
+  return res.json({
+    success: true,
+    paymentState,
+    order: sanitizeOrderForConfirmation(order),
+    emailStatus,
+  });
+});
 
 // Check payment status directly from Mollie API
 app.get('/api/mollie/payment-status/:paymentId', async (req: Request, res: Response) => {
@@ -1627,28 +1984,24 @@ app.get('/api/mollie/payment-status/:paymentId', async (req: Request, res: Respo
 
   if (apiKey && (apiKey.startsWith('live_') || apiKey.startsWith('test_')) && paymentId.startsWith('tr_')) {
     try {
-      const mollieRes = await fetch(`https://api.mollie.com/v2/payments/${paymentId}`, {
+      const mollieRes = await fetch(`https://api.mollie.com/v2/payments/${encodeURIComponent(paymentId)}`, {
         headers: { Authorization: `Bearer ${apiKey}` },
       });
       if (mollieRes.ok) {
         const paymentData = await mollieRes.json();
         const isPaid = paymentData.status === 'paid';
+        let emailStatus: any = undefined;
 
         if (order) {
           if (isPaid) {
-            await processSuccessfulPayment(order, paymentId);
+            const result = await processSuccessfulPayment(order, paymentId);
+            emailStatus = result.emailStatus;
           } else if (paymentData.status === 'canceled') {
-            order.status = 'payment_cancelled';
-            await orderStore.updateOrder(order.id, { status: 'payment_cancelled' });
-            sendFailedPaymentEmail(order, 'Betaling geannuleerd in checkout').catch((e) => console.error(e));
+            await updateFailedMollieStatus(order, 'payment_cancelled', 'Betaling geannuleerd in checkout');
           } else if (paymentData.status === 'expired') {
-            order.status = 'payment_expired';
-            await orderStore.updateOrder(order.id, { status: 'payment_expired' });
-            sendFailedPaymentEmail(order, 'Betalingssessie verlopen').catch((e) => console.error(e));
+            await updateFailedMollieStatus(order, 'payment_expired', 'Betalingssessie verlopen');
           } else if (paymentData.status === 'failed') {
-            order.status = 'payment_failed';
-            await orderStore.updateOrder(order.id, { status: 'payment_failed' });
-            sendFailedPaymentEmail(order, 'Betaling geweigerd door bank/kaartuitgever').catch((e) => console.error(e));
+            await updateFailedMollieStatus(order, 'payment_failed', 'Betaling geweigerd door bank/kaartuitgever');
           }
           syncOrdersAndInvoicesFromStore();
         }
@@ -1660,7 +2013,8 @@ app.get('/api/mollie/payment-status/:paymentId', async (req: Request, res: Respo
           amount: paymentData.amount,
           method: paymentData.method,
           paidAt: paymentData.paidAt,
-          order,
+          order: sanitizeOrderForConfirmation(order),
+          emailStatus,
         });
       }
     } catch (err: any) {
@@ -1677,7 +2031,7 @@ app.get('/api/mollie/payment-status/:paymentId', async (req: Request, res: Respo
     success: true,
     status: order?.status === 'payment_successful' ? 'paid' : 'open',
     isPaid: order?.status === 'payment_successful',
-    order,
+    order: sanitizeOrderForConfirmation(order),
   });
 });
 
@@ -1693,7 +2047,7 @@ app.post('/api/mollie/webhook', async (req: Request, res: Response) => {
   const apiKey = process.env.MOLLIE_API_KEY || '';
   if (apiKey && String(paymentId).startsWith('tr_')) {
     try {
-      const mollieRes = await fetch(`https://api.mollie.com/v2/payments/${paymentId}`, {
+      const mollieRes = await fetch(`https://api.mollie.com/v2/payments/${encodeURIComponent(String(paymentId))}`, {
         headers: { Authorization: `Bearer ${apiKey}` },
       });
       if (mollieRes.ok) {
@@ -1701,24 +2055,18 @@ app.post('/api/mollie/webhook', async (req: Request, res: Response) => {
         console.log(`[Mollie Webhook] Payment ${paymentId} status: ${payment.status}`);
         let order = orders.find((o) => o.molliePaymentId === paymentId);
         if (!order) {
-          order = (await orderStore.getOrderByMolliePaymentId(paymentId)) || undefined;
+          order = (await orderStore.getOrderByMolliePaymentId(String(paymentId))) || undefined;
         }
 
         if (order) {
           if (payment.status === 'paid') {
-            await processSuccessfulPayment(order, paymentId);
+            await processSuccessfulPayment(order, String(paymentId));
           } else if (payment.status === 'canceled') {
-            order.status = 'payment_cancelled';
-            await orderStore.updateOrder(order.id, { status: 'payment_cancelled' });
-            sendFailedPaymentEmail(order, 'Betaling geannuleerd').catch((e) => console.error(e));
+            await updateFailedMollieStatus(order, 'payment_cancelled', 'Betaling geannuleerd');
           } else if (payment.status === 'expired') {
-            order.status = 'payment_expired';
-            await orderStore.updateOrder(order.id, { status: 'payment_expired' });
-            sendFailedPaymentEmail(order, 'Betalingssessie verlopen').catch((e) => console.error(e));
+            await updateFailedMollieStatus(order, 'payment_expired', 'Betalingssessie verlopen');
           } else if (payment.status === 'failed') {
-            order.status = 'payment_failed';
-            await orderStore.updateOrder(order.id, { status: 'payment_failed' });
-            sendFailedPaymentEmail(order, 'Betaling geweigerd door bank').catch((e) => console.error(e));
+            await updateFailedMollieStatus(order, 'payment_failed', 'Betaling geweigerd door bank');
           }
           syncOrdersAndInvoicesFromStore();
         }

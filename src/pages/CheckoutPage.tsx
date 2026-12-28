@@ -20,6 +20,15 @@ interface MollieStatus {
   supportedMethods: Array<{ id: string; name: string; country: string; status: string }>;
 }
 
+interface EmailDispatchStatus {
+  customerSent?: boolean;
+  adminSent?: boolean;
+  provider?: string;
+  error?: string;
+}
+
+const PENDING_CHECKOUT_STORAGE_KEY = 'mm_pending_checkout';
+
 export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
   const {
     items,
@@ -88,94 +97,225 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
   }, [currentUser]);
 
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
   const [orderComplete, setOrderComplete] = useState<any>(null);
-  const [paymentCancelled, setPaymentCancelled] = useState(false);
+  const [emailStatus, setEmailStatus] = useState<EmailDispatchStatus | null>(null);
+  const [paymentStatusBanner, setPaymentStatusBanner] = useState<{
+    type: 'cancelled' | 'failed' | 'expired';
+    message: string;
+  } | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [pendingPayment, setPendingPayment] = useState<{
-    paymentId: string;
-    checkoutUrl: string;
-    order: any;
+  const [pendingVerification, setPendingVerification] = useState<{
+    orderId: string;
+    token?: string;
+    attempts: number;
   } | null>(null);
   const [checkingStatus, setCheckingStatus] = useState(false);
   const [mollieStatus, setMollieStatus] = useState<MollieStatus | null>(null);
-  const pollIntervalRef = useRef<any>(null);
+  const verifyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (verifyTimerRef.current) {
+        clearTimeout(verifyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const readStoredPendingCheckout = (): { orderId?: string; paymentId?: string; token?: string } | null => {
+    try {
+      const raw = sessionStorage.getItem(PENDING_CHECKOUT_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const clearStoredPendingCheckout = () => {
+    try {
+      sessionStorage.removeItem(PENDING_CHECKOUT_STORAGE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const verifyOrderConfirmation = async (
+    orderId: string,
+    token?: string,
+    attempt = 0,
+    isManual = false
+  ) => {
+    if (!orderId) return;
+    if (verifyTimerRef.current) {
+      clearTimeout(verifyTimerRef.current);
+      verifyTimerRef.current = null;
+    }
+
+    if (isManual) {
+      setCheckingStatus(true);
+    } else if (attempt === 0) {
+      setIsVerifyingPayment(true);
+    }
+    setErrorMessage(null);
+
+    try {
+      const authToken = localStorage.getItem('mm_auth_token');
+      const query = token ? `?token=${encodeURIComponent(token)}` : '';
+      const res = await fetch(
+        `/api/checkout/order-confirmation/${encodeURIComponent(orderId)}${query}`,
+        {
+          headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined,
+        }
+      );
+      const data = await res.json();
+      if (!isMountedRef.current) return;
+
+      if (!res.ok || !data.success) {
+        setIsVerifyingPayment(false);
+        setPendingVerification(null);
+        setErrorMessage(
+          data.error ||
+            'We konden uw betalingsstatus niet automatisch ophalen. Neem gerust contact op als het bedrag werd afgeschreven.'
+        );
+        return;
+      }
+
+      if (data.paymentState === 'paid' && data.order) {
+        clearStoredPendingCheckout();
+        setPendingVerification(null);
+        setPaymentStatusBanner(null);
+        setEmailStatus(data.emailStatus || null);
+        setOrderComplete(data.order);
+        clearCart();
+        setIsVerifyingPayment(false);
+        window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+        return;
+      }
+
+      if (data.paymentState === 'cancelled') {
+        clearStoredPendingCheckout();
+        setPendingVerification(null);
+        setIsVerifyingPayment(false);
+        setPaymentStatusBanner({
+          type: 'cancelled',
+          message:
+            'Uw betaling via Mollie werd geannuleerd. Uw winkelmand is bewaard zodat u het eenvoudig opnieuw kunt proberen.',
+        });
+        return;
+      }
+
+      if (data.paymentState === 'expired') {
+        clearStoredPendingCheckout();
+        setPendingVerification(null);
+        setIsVerifyingPayment(false);
+        setPaymentStatusBanner({
+          type: 'expired',
+          message:
+            'De betaalsessie bij Mollie is verlopen. Uw winkelmand is bewaard zodat u opnieuw kunt afrekenen.',
+        });
+        return;
+      }
+
+      if (data.paymentState === 'failed') {
+        clearStoredPendingCheckout();
+        setPendingVerification(null);
+        setIsVerifyingPayment(false);
+        setPaymentStatusBanner({
+          type: 'failed',
+          message:
+            'De betaling kon niet worden voltooid door uw bank of kaartuitgever. Uw winkelmand is bewaard zodat u het opnieuw kunt proberen.',
+        });
+        return;
+      }
+
+      // Still pending / open
+      setIsVerifyingPayment(false);
+      const nextAttempt = attempt + 1;
+      setPendingVerification({ orderId, token, attempts: nextAttempt });
+      if (nextAttempt <= 10) {
+        verifyTimerRef.current = setTimeout(() => {
+          verifyOrderConfirmation(orderId, token, nextAttempt, false);
+        }, 2500);
+      }
+    } catch (err) {
+      console.error('Fout bij verifiëren betaalstatus:', err);
+      if (!isMountedRef.current) return;
+      setIsVerifyingPayment(false);
+      setErrorMessage(
+        'Kon momenteel geen verbinding maken met de server om uw betaling te controleren.'
+      );
+    } finally {
+      if (isMountedRef.current && isManual) {
+        setCheckingStatus(false);
+      }
+    }
+  };
 
   useEffect(() => {
     fetch('/api/mollie/status')
       .then((res) => res.json())
-      .then((data: MollieStatus) => setMollieStatus(data))
+      .then((data: MollieStatus) => {
+        if (isMountedRef.current) setMollieStatus(data);
+      })
       .catch((err) => console.error('Fout bij controleren van Mollie status:', err));
 
-    // Check if customer returned with orderId or cancel parameter
     const params = new URLSearchParams(window.location.search);
-    const orderIdParam = params.get('orderId');
+    const urlOrderId = params.get('orderId');
+    const urlToken = params.get('token') || undefined;
     const statusParam = params.get('status');
+    const isCancelledParam =
+      statusParam === 'cancelled' ||
+      statusParam === 'canceled' ||
+      params.get('canceled') === 'true';
 
-    if (statusParam === 'cancelled' || statusParam === 'canceled' || params.get('canceled') === 'true') {
-      setPaymentCancelled(true);
+    const stored = readStoredPendingCheckout();
+
+    if (isCancelledParam) {
+      clearStoredPendingCheckout();
+      setPaymentStatusBanner({
+        type: 'cancelled',
+        message:
+          'Uw betaling via Mollie werd geannuleerd of niet voltooid. Uw winkelmand is bewaard zodat u het opnieuw kunt proberen.',
+      });
+      const cancelOrderId = urlOrderId || stored?.orderId;
+      const cancelToken = urlToken || stored?.token;
+      if (cancelOrderId && cancelToken) {
+        const authToken = localStorage.getItem('mm_auth_token');
+        fetch(
+          `/api/checkout/order-confirmation/${encodeURIComponent(cancelOrderId)}?token=${encodeURIComponent(cancelToken)}`,
+          {
+            headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined,
+          }
+        ).catch(() => {});
+      }
+      return;
     }
 
-    if (orderIdParam) {
-      fetch(`/api/orders/${orderIdParam}`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.success && data.data) {
-            setOrderComplete(data.data);
-            clearCart();
-          }
-        })
-        .catch((e) => console.error(e));
+    const resolvedOrderId = urlOrderId || (statusParam === 'success' || stored?.orderId ? stored?.orderId : undefined);
+    const resolvedToken = urlToken || (resolvedOrderId === stored?.orderId ? stored?.token : undefined);
+
+    if (resolvedOrderId) {
+      verifyOrderConfirmation(resolvedOrderId, resolvedToken, 0, false);
+    } else if (statusParam === 'success') {
+      setErrorMessage(
+        'We hebben geen bestelreferentie ontvangen bij het terugkeren van Mollie. Controleer uw bestelgeschiedenis in Mijn Account.'
+      );
     }
   }, []);
 
-  // Poll payment status if there is a pending Mollie payment
-  useEffect(() => {
-    if (!pendingPayment?.paymentId) return;
-
-    const checkPayment = async () => {
-      try {
-        const res = await fetch(`/api/mollie/payment-status/${pendingPayment.paymentId}`);
-        const data = await res.json();
-        if (data.success && (data.isPaid || data.status === 'paid')) {
-          setOrderComplete(data.order || pendingPayment.order);
-          clearCart();
-          setPendingPayment(null);
-        }
-      } catch (err) {
-        console.error('Fout bij verifiëren betaalstatus:', err);
-      }
-    };
-
-    pollIntervalRef.current = setInterval(checkPayment, 3000);
-    return () => {
-      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
-    };
-  }, [pendingPayment]);
-
   const handleManualCheckStatus = async () => {
-    if (!pendingPayment) return;
-    setCheckingStatus(true);
-    try {
-      const res = await fetch(`/api/mollie/payment-status/${pendingPayment.paymentId}`);
-      const data = await res.json();
-      if (data.success && (data.isPaid || data.status === 'paid')) {
-        setOrderComplete(data.order || pendingPayment.order);
-        clearCart();
-        setPendingPayment(null);
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setCheckingStatus(false);
-    }
-  };
-
-  const handleSimulatePaymentCompletion = () => {
-    if (pendingPayment) {
-      setOrderComplete(pendingPayment.order);
-      clearCart();
-      setPendingPayment(null);
-    }
+    if (!pendingVerification) return;
+    await verifyOrderConfirmation(
+      pendingVerification.orderId,
+      pendingVerification.token,
+      pendingVerification.attempts,
+      true
+    );
   };
 
   const isDendermonde9200 = formData.postalCode.trim() === '9200';
@@ -199,21 +339,22 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
     if (items.length === 0) return;
 
     if (hasUnavailableItems) {
-      const msg = 'Uw bestelling bevat artikelen die momenteel niet beschikbaar zijn of binnenkort worden verwacht. Verwijder deze artikelen om door te gaan.';
-      setErrorMessage(msg);
-      alert(msg);
+      setErrorMessage(
+        'Uw bestelling bevat artikelen die momenteel niet beschikbaar zijn of binnenkort worden verwacht. Verwijder deze artikelen om door te gaan.'
+      );
       return;
     }
 
     if (deliveryMethod === 'dendermonde' && !isDendermonde9200) {
-      const msg = 'Gratis levering Groot Dendermonde is enkel beschikbaar voor postcode 9200. Vul postcode 9200 in of kies bpost Thuislevering.';
-      setErrorMessage(msg);
+      setErrorMessage(
+        'Gratis levering Groot Dendermonde is enkel beschikbaar voor postcode 9200. Vul postcode 9200 in of kies bpost Thuislevering.'
+      );
       return;
     }
 
     setIsProcessing(true);
     setErrorMessage(null);
-    setPaymentCancelled(false);
+    setPaymentStatusBanner(null);
 
     try {
       const orderPayload = {
@@ -260,97 +401,114 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
       const data = await res.json();
 
       if (!res.ok || (!data.success && !data.checkoutUrl)) {
-        const errorMsg = data.error || 'Er is een fout opgetreden bij het starten van de Mollie betaling.';
-        setErrorMessage(errorMsg);
-        alert(errorMsg);
+        setErrorMessage(
+          data.error || 'Er is een fout opgetreden bij het starten van de Mollie betaling.'
+        );
         return;
       }
 
+      if (data.orderId) {
+        try {
+          sessionStorage.setItem(
+            PENDING_CHECKOUT_STORAGE_KEY,
+            JSON.stringify({
+              orderId: data.orderId,
+              paymentId: data.paymentId,
+              token: data.confirmationToken,
+            })
+          );
+        } catch {
+          // ignore storage errors
+        }
+      }
+
       if (data.checkoutUrl) {
-        // Automatically redirect user to Mollie checkout page or success page
         window.location.href = data.checkoutUrl;
       } else if (data.data) {
+        clearStoredPendingCheckout();
+        setEmailStatus(data.emailStatus || null);
         setOrderComplete(data.data);
         clearCart();
       }
     } catch (err: any) {
       console.error('Betalingsfout:', err);
-      const errorMsg = err.message || 'Kon geen verbinding maken met de betaalserver.';
-      setErrorMessage(errorMsg);
-      alert(errorMsg);
+      setErrorMessage(err.message || 'Kon geen verbinding maken met de betaalserver.');
     } finally {
       setIsProcessing(false);
     }
   };
 
-  if (pendingPayment) {
+  if (isVerifyingPayment) {
+    return (
+      <div className="bg-stone-50 min-h-screen py-20 px-4">
+        <div className="max-w-lg mx-auto bg-white rounded-2xl border border-stone-200 p-8 sm:p-10 shadow-sm text-center">
+          <div className="w-16 h-16 bg-amber-50 text-amber-900 rounded-full flex items-center justify-center mx-auto mb-5 border border-amber-200">
+            <RefreshCw className="w-8 h-8 animate-spin" />
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-stone-900 mb-2">
+            Betaling controleren...
+          </h1>
+          <p className="text-sm text-stone-600 leading-relaxed">
+            Een ogenblik geduld terwijl wij uw betaling bij Mollie bevestigen en uw besteloverzicht klaarmaken.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (pendingVerification) {
     return (
       <div className="bg-stone-50 min-h-screen py-16 px-4">
         <div className="max-w-xl mx-auto bg-white rounded-2xl border border-stone-200 p-8 shadow-sm text-center">
-          <div className="w-16 h-16 bg-amber-100 text-amber-900 rounded-full flex items-center justify-center mx-auto mb-4 animate-pulse">
+          <div className="w-16 h-16 bg-amber-100 text-amber-900 rounded-full flex items-center justify-center mx-auto mb-4">
             <CreditCard className="w-8 h-8" />
           </div>
           <span className="text-xs uppercase font-bold tracking-wider text-amber-900 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
-            Mollie Betaalscherm Actief
+            Bevestiging in verwerking
           </span>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-stone-900 mt-4 mb-2">
-            Afrekenen via Beveiligde Mollie Gateway
+            Betaling wordt bevestigd...
           </h1>
           <p className="text-sm text-stone-600 font-normal leading-relaxed mb-6">
-            We hebben de officiële Mollie betaalpagina geopend in een nieuw tabblad om uw betaling van{' '}
-            <strong className="text-stone-900">€{pendingPayment.order.total.toFixed(2)}</strong> veilig te voltooien via{' '}
-            <span className="capitalize font-semibold">{pendingPayment.order.paymentMethod}</span>.
+            Wij wachten nog heel even op de definitieve bevestiging van uw betaling door Mollie. Zodra deze binnen is, verschijnt hier meteen uw bevestiging en ontvangt u uw e-mail.
           </p>
 
-          <div className="bg-stone-50 p-5 rounded-xl border border-stone-200 text-left text-xs space-y-2 mb-6">
+          <div className="bg-stone-50 p-4 rounded-xl border border-stone-200 text-left text-xs space-y-2 mb-6">
             <div className="flex justify-between">
-              <span className="text-stone-500">Ordernummer:</span>
-              <span className="font-mono font-bold text-stone-900">{pendingPayment.order.orderNumber}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-stone-500">Mollie Transactie:</span>
-              <span className="font-mono text-amber-900 font-semibold">{pendingPayment.paymentId}</span>
+              <span className="text-stone-500">Orderreferentie:</span>
+              <span className="font-mono font-bold text-stone-900">{pendingVerification.orderId}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-stone-500">Status:</span>
               <span className="inline-flex items-center gap-1.5 text-amber-800 font-medium">
-                <RefreshCw className="w-3 h-3 animate-spin" />
-                Wachten op betalingsbevestiging van Mollie...
+                <RefreshCw className={`w-3 h-3 ${pendingVerification.attempts <= 10 ? 'animate-spin' : ''}`} />
+                {pendingVerification.attempts <= 10
+                  ? 'Automatisch controleren...'
+                  : 'Klik op opnieuw controleren'}
               </span>
             </div>
           </div>
 
-          <div className="space-y-3">
-            <a
-              href={pendingPayment.checkoutUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full bg-amber-900 hover:bg-amber-800 text-white py-3 px-4 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs transition-colors"
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <button
+              type="button"
+              onClick={handleManualCheckStatus}
+              disabled={checkingStatus}
+              className="bg-amber-900 hover:bg-amber-800 disabled:bg-stone-400 text-white px-5 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors"
             >
-              <ExternalLink className="w-4 h-4" />
-              <span>Open Mollie Betaalpagina Opnieuw</span>
-            </a>
-
-            <div className="flex flex-col sm:flex-row gap-2">
-              <button
-                type="button"
-                onClick={handleManualCheckStatus}
-                disabled={checkingStatus}
-                className="flex-1 bg-white hover:bg-stone-50 text-stone-700 border border-stone-300 py-2.5 px-3 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${checkingStatus ? 'animate-spin' : ''}`} />
-                <span>Controleer Betaalstatus</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleSimulatePaymentCompletion}
-                className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white py-2.5 px-3 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Direct Bevestigen & Factureren</span>
-              </button>
-            </div>
+              <RefreshCw className={`w-3.5 h-3.5 ${checkingStatus ? 'animate-spin' : ''}`} />
+              <span>Opnieuw controleren</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (verifyTimerRef.current) clearTimeout(verifyTimerRef.current);
+                setPendingVerification(null);
+              }}
+              className="bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-200 px-5 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider transition-colors"
+            >
+              Terug naar afrekenen
+            </button>
           </div>
         </div>
       </div>
@@ -358,51 +516,86 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
   }
 
   if (orderComplete) {
+    const emailConfirmed =
+      emailStatus?.customerSent === true ||
+      (!emailStatus && Boolean(orderComplete.confirmationEmailSent));
+    const emailDelayed = emailStatus && emailStatus.customerSent === false;
+
     return (
-      <div className="bg-stone-50 min-h-screen py-16 px-4">
-        <div className="max-w-xl mx-auto bg-white rounded-2xl border border-stone-200 p-8 shadow-sm text-center">
+      <div className="bg-stone-50 min-h-screen py-14 sm:py-16 px-4">
+        <div className="max-w-xl mx-auto bg-white rounded-2xl border border-stone-200 p-7 sm:p-9 shadow-sm text-center">
           <div className="w-16 h-16 bg-emerald-100 text-emerald-800 rounded-full flex items-center justify-center mx-auto mb-4">
-            <CheckCircle2 className="w-8 h-8" />
+            <CheckCircle2 className="w-9 h-9" />
           </div>
-          <span className="text-xs uppercase font-bold tracking-wider text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
-            Betaling via Mollie geslaagd
+          <span className="text-xs uppercase font-bold tracking-wider text-emerald-800 bg-emerald-50 px-3.5 py-1 rounded-full border border-emerald-200">
+            Betaling geslaagd
           </span>
-          {/* H1: 48-64px / 32-40px font-weight 700 */}
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-stone-900 mt-4 mb-2">
-            Bedankt voor uw bestelling!
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-stone-900 mt-4 mb-3 leading-tight">
+            Betaling gelukt! Uw bestelling is goed ontvangen.
           </h1>
-          {/* Body: 16-18px font-weight 400 */}
-          <p className="text-base text-stone-600 font-normal leading-relaxed mb-6">
-            We hebben uw bestelling ontvangen en sturen u een bevestiging naar{' '}
-            <strong>{orderComplete.customerEmail}</strong>. Onze brander bereidt uw bonen vers voor.
+          <p className="text-sm sm:text-base text-stone-600 font-normal leading-relaxed mb-4">
+            Bedankt voor uw bestelling bij Maison Milau. Wij hebben uw bestelling goed ontvangen en gaan meteen aan de slag in onze branderij te Oudegem om ze met zorg klaar te maken.
           </p>
 
-          <div className="bg-stone-50 p-6 rounded-xl border border-stone-200 text-left text-xs space-y-2 mb-6">
-            <div className="flex justify-between">
+          {emailConfirmed ? (
+            <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-xs text-emerald-900 text-left flex items-start gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+              <span>
+                Een bevestigingsmail met uw factuur (PDF) is verzonden naar{' '}
+                <strong className="font-semibold">{orderComplete.customerEmail}</strong>. Controleer eventueel ook uw map Ongewenste e-mail.
+              </span>
+            </div>
+          ) : emailDelayed ? (
+            <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 text-left flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <span>
+                Uw bestelling en betaling zijn veilig geregistreerd, maar het verzenden van de bevestigingsmail naar{' '}
+                <strong className="font-semibold">{orderComplete.customerEmail}</strong> liep tijdelijk vertraging op. Noteer uw ordernummer of mail ons gerust via{' '}
+                <strong className="font-semibold">maisonmilau@gmail.com</strong>.
+              </span>
+            </div>
+          ) : (
+            <div className="mb-6 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-xs text-stone-700 text-left flex items-start gap-2.5">
+              <Info className="w-4 h-4 text-amber-800 shrink-0 mt-0.5" />
+              <span>
+                Een bevestigingsmail met uw factuur wordt verzonden naar{' '}
+                <strong className="font-semibold">{orderComplete.customerEmail}</strong>.
+              </span>
+            </div>
+          )}
+
+          <div className="bg-stone-50 p-5 sm:p-6 rounded-xl border border-stone-200 text-left text-xs space-y-2 mb-6">
+            <div className="flex justify-between gap-3">
               <span className="text-stone-500">Ordernummer:</span>
               <span className="font-mono font-bold text-stone-900">{orderComplete.orderNumber}</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-3">
               <span className="text-stone-500">Factuurnummer:</span>
               <span className="font-mono text-stone-900">{orderComplete.invoiceNumber}</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-3">
+              <span className="text-stone-500">Betaalstatus:</span>
+              <span className="font-semibold text-emerald-800">Betaald via Mollie</span>
+            </div>
+            <div className="flex justify-between gap-3">
               <span className="text-stone-500">Levermethode:</span>
-              <span className="font-medium text-stone-900">
+              <span className="font-medium text-stone-900 text-right">
                 {getDeliveryLabel(orderComplete.deliveryMethod, orderComplete.shippingAddress?.postalCode)}
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-stone-500">Trackingcode:</span>
-              <span className="font-mono text-amber-900">{orderComplete.trackingCode}</span>
-            </div>
+            {orderComplete.trackingCode && (
+              <div className="flex justify-between gap-3">
+                <span className="text-stone-500">Trackingcode:</span>
+                <span className="font-mono text-amber-900">{orderComplete.trackingCode}</span>
+              </div>
+            )}
 
             {orderComplete.items && orderComplete.items.length > 0 && (
               <div className="pt-2.5 border-t border-stone-200 space-y-1.5">
                 <span className="text-stone-500 font-medium">Bestelde artikelen:</span>
                 <div className="space-y-2">
                   {orderComplete.items.map((it: any, idx: number) => (
-                    <div key={idx} className="p-2.5 rounded-xl bg-stone-50 border border-stone-200/80 flex justify-between items-start text-xs gap-3">
+                    <div key={idx} className="p-2.5 rounded-xl bg-white border border-stone-200/80 flex justify-between items-start text-xs gap-3">
                       <div className="space-y-0.5">
                         <span className="font-bold text-stone-900 text-xs sm:text-sm block">{it.productName}</span>
                         {it.variantWeight && (
@@ -450,15 +643,24 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
                 <span>Toegepaste kortingscode ({orderComplete.discountCode}):</span>
                 <span>
                   {orderComplete.discountAmount > 0
-                    ? `-€${orderComplete.discountAmount.toFixed(2)}`
+                    ? `-€${Number(orderComplete.discountAmount).toFixed(2)}`
                     : 'Gratis verzending'}
                 </span>
               </div>
             )}
 
+            <div className="flex justify-between text-stone-600 pt-1">
+              <span>Verzendkosten:</span>
+              <span className="font-medium text-stone-900">
+                {Number(orderComplete.shippingCost || 0) === 0
+                  ? 'Gratis'
+                  : `€${Number(orderComplete.shippingCost).toFixed(2)}`}
+              </span>
+            </div>
+
             <div className="flex justify-between pt-2 border-t border-stone-200 font-bold text-stone-900 text-sm">
               <span>Totaal voldaan:</span>
-              <span>€{orderComplete.total.toFixed(2)}</span>
+              <span>€{Number(orderComplete.total || 0).toFixed(2)}</span>
             </div>
           </div>
 
@@ -505,14 +707,18 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
           Afrekenen & Betaling
         </h1>
 
-        {paymentCancelled && (
+        {paymentStatusBanner && (
           <div className="mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-3 text-amber-900 text-sm">
             <AlertCircle className="w-5 h-5 text-amber-800 shrink-0 mt-0.5" />
             <div>
-              <p className="font-semibold">Betaling geannuleerd via Mollie</p>
-              <p className="text-xs text-amber-800 mt-0.5">
-                Uw betaling is geannuleerd of niet voltooid. Uw winkelmand is bewaard zodat u het opnieuw kunt proberen.
+              <p className="font-semibold">
+                {paymentStatusBanner.type === 'expired'
+                  ? 'Betaalsessie verlopen'
+                  : paymentStatusBanner.type === 'failed'
+                  ? 'Betaling niet voltooid'
+                  : 'Betaling geannuleerd via Mollie'}
               </p>
+              <p className="text-xs text-amber-800 mt-0.5">{paymentStatusBanner.message}</p>
             </div>
           </div>
         )}
