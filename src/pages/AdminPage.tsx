@@ -71,6 +71,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [emails, setEmails] = useState<any[]>([]);
+  const [emailConfig, setEmailConfig] = useState<any>(null);
+  const [isSendingTestEmail, setIsSendingTestEmail] = useState<boolean>(false);
+  const [testEmailFeedback, setTestEmailFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [b2bQuotes, setB2bQuotes] = useState<any[]>([]);
   const [eventQuotes, setEventQuotes] = useState<any[]>([]);
   const [appointments, setAppointments] = useState<any[]>([]);
@@ -175,7 +178,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
       if (stats?.success) setStatsData(stats.data);
       if (ord?.success) setOrders(ord.data || []);
       if (usr?.success) setUsers(usr.data || []);
-      if (eml?.success) setEmails(eml.data || []);
+      if (eml?.success) {
+        setEmails(eml.data || []);
+        if (eml.config) setEmailConfig(eml.config);
+      }
       if (b2b?.success) setB2bQuotes(b2b.data || []);
       if (evt?.success) setEventQuotes(evt.data || []);
       if (apt?.success) setAppointments(apt.data || []);
@@ -851,14 +857,89 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
         {/* Tab 5: E-mail Notificaties Log */}
         {activeTab === 'emails' && (
           <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-stone-200">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-200">
               <div>
                 <h2 className="text-lg font-bold text-stone-900">E-mail Notificaties & Auto-Replies ({emails.length})</h2>
                 <p className="text-xs text-stone-500">
-                  Alle alerts naar webowner (<span className="font-semibold text-stone-800">maisonmilau@gmail.com</span>) en automatische ontvangstbevestigingen naar klanten.
+                  Alle admin-meldingen naar <span className="font-semibold text-stone-800">{emailConfig?.adminEmail || 'maisonmilau@gmail.com'}</span>{' '}
+                  met CC naar <span className="font-semibold text-stone-800">{emailConfig?.adminCc?.join(', ') || 'michiels.laurent@yahoo.com'}</span>.
                 </p>
               </div>
+              <button
+                type="button"
+                disabled={isSendingTestEmail}
+                onClick={async () => {
+                  setIsSendingTestEmail(true);
+                  setTestEmailFeedback(null);
+                  try {
+                    const token = localStorage.getItem('mm_auth_token') || localStorage.getItem('milau_token');
+                    const res = await fetch('/api/admin/emails/test', {
+                      method: 'POST',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                      },
+                      body: JSON.stringify({}),
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                      setTestEmailFeedback({ ok: true, message: data.message });
+                    } else {
+                      setTestEmailFeedback({ ok: false, message: data.error || 'Test e-mail mislukt.' });
+                    }
+                    await fetchAdminData(true);
+                  } catch (err: any) {
+                    setTestEmailFeedback({ ok: false, message: err?.message || 'Verbindingsfout bij versturen test e-mail.' });
+                  } finally {
+                    setIsSendingTestEmail(false);
+                  }
+                }}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-amber-900 hover:bg-amber-800 disabled:bg-stone-400 text-white text-xs font-semibold shrink-0 transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>{isSendingTestEmail ? 'Test verzenden...' : 'Test E-mail Versturen'}</span>
+              </button>
             </div>
+
+            {emailConfig && (
+              <div
+                className={`p-3.5 rounded-xl border text-xs flex items-start gap-2.5 ${
+                  emailConfig.configured
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                    : 'bg-amber-50 border-amber-300 text-amber-950'
+                }`}
+              >
+                {emailConfig.configured ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                )}
+                <div className="space-y-0.5">
+                  <div className="font-semibold">
+                    {emailConfig.configured
+                      ? `Live e-mailprovider actief: ${emailConfig.provider}`
+                      : 'Geen live e-mailprovider geconfigureerd'}
+                  </div>
+                  <div className="text-[11px] opacity-90">
+                    {emailConfig.configured
+                      ? `Admin: ${emailConfig.adminEmail} · CC: ${emailConfig.adminCc?.join(', ') || 'geen'}${emailConfig.smtpUserMasked ? ` · SMTP: ${emailConfig.smtpUserMasked}` : ''}`
+                      : emailConfig.missingMessage}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {testEmailFeedback && (
+              <div
+                className={`p-3 rounded-xl border text-xs font-medium ${
+                  testEmailFeedback.ok
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-rose-50 border-rose-200 text-rose-900'
+                }`}
+              >
+                {testEmailFeedback.message}
+              </div>
+            )}
 
             <div className="space-y-3">
               {emails.length === 0 ? (
@@ -883,13 +964,27 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
                         <span className="font-semibold">Ontvanger:</span>{' '}
                         <span className="font-mono text-amber-950">{eml.recipient}</span>
                       </div>
+                      {eml.cc && (
+                        <div>
+                          <span className="font-semibold">CC:</span>{' '}
+                          <span className="font-mono text-amber-950">{eml.cc}</span>
+                        </div>
+                      )}
                       <div>
                         <span className="font-semibold">Type:</span> {eml.type}
                       </div>
                       {eml.status && (
                         <div>
                           <span className="font-semibold">Status:</span>{' '}
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${eml.status === 'sent' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                              eml.status === 'sent'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : eml.status === 'failed'
+                                ? 'bg-rose-100 text-rose-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
                             {eml.status.toUpperCase()}
                           </span>
                         </div>
@@ -907,6 +1002,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
                         </div>
                       )}
                     </div>
+
+                    {eml.error && (
+                      <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-900 text-[11px] font-medium">
+                        Foutmelding: {eml.error}
+                      </div>
+                    )}
 
                     <div className="p-2.5 rounded-lg bg-white border border-stone-200 font-mono text-[11px] text-stone-700 whitespace-pre-line leading-relaxed">
                       {eml.text || eml.body}

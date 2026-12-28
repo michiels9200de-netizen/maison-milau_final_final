@@ -21,6 +21,7 @@ export const AppointmentPage: React.FC<AppointmentPageProps> = ({ navigate }) =>
 
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
   const [feedback, setFeedback] = useState('');
+  const [emailWarning, setEmailWarning] = useState(false);
 
   const timeSlots = [
     '09:30 - 11:00',
@@ -33,6 +34,7 @@ export const AppointmentPage: React.FC<AppointmentPageProps> = ({ navigate }) =>
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatus('submitting');
+    setEmailWarning(false);
     try {
       const res = await fetch('/api/appointments', {
         method: 'POST',
@@ -43,6 +45,9 @@ export const AppointmentPage: React.FC<AppointmentPageProps> = ({ navigate }) =>
       if (data.success) {
         setStatus('success');
         setFeedback(data.message);
+        if (data.emailStatus && (!data.emailStatus.customerSent || !data.emailStatus.adminSent)) {
+          setEmailWarning(true);
+        }
       } else {
         setStatus('error');
         setFeedback(data.error);
@@ -153,12 +158,27 @@ export const AppointmentPage: React.FC<AppointmentPageProps> = ({ navigate }) =>
           </div>
 
           {status === 'success' ? (
-            <div className="p-6 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-950 text-sm">
-              <div className="font-bold mb-1">Afspraak aangevraagd!</div>
-              <p className="text-xs text-emerald-800">{feedback}</p>
+            <div
+              className={`p-6 border rounded-xl text-sm ${
+                emailWarning
+                  ? 'bg-amber-50 border-amber-200 text-amber-950'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-950'
+              }`}
+            >
+              <div className="font-bold mb-1">
+                {emailWarning ? 'Bezoekaanvraag opgeslagen' : 'Afspraak aangevraagd!'}
+              </div>
+              <p className={`text-xs ${emailWarning ? 'text-amber-900' : 'text-emerald-800'}`}>
+                {feedback}
+              </p>
               <button
-                onClick={() => setStatus('idle')}
-                className="mt-4 px-4 py-2 bg-emerald-800 text-white rounded-lg text-xs font-semibold"
+                onClick={() => {
+                  setStatus('idle');
+                  setEmailWarning(false);
+                }}
+                className={`mt-4 px-4 py-2 text-white rounded-lg text-xs font-semibold ${
+                  emailWarning ? 'bg-amber-900 hover:bg-amber-800' : 'bg-emerald-800 hover:bg-emerald-700'
+                }`}
               >
                 Nieuwe datum kiezen
               </button>

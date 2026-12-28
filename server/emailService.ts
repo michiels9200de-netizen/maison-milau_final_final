@@ -6,6 +6,7 @@ export interface EmailLogEntry {
   id: string;
   type: string;
   recipient: string;
+  cc?: string;
   sender: string;
   subject: string;
   preview: string;
@@ -20,8 +21,10 @@ export interface EmailLogEntry {
   sentAt: string;
 }
 
-export const WEBOWNER_EMAIL = (process.env.ADMIN_EMAIL || 'maisonmilau@gmail.com').trim();
-export const SENDER_EMAIL = (process.env.SENDER_EMAIL || process.env.SUPPORT_EMAIL || 'maisonmilau@gmail.com').trim();
+export const DEFAULT_ADMIN_EMAIL = 'maisonmilau@gmail.com';
+export const DEFAULT_ADMIN_CC = 'michiels.laurent@yahoo.com';
+export const WEBOWNER_EMAIL = (process.env.ADMIN_EMAIL || DEFAULT_ADMIN_EMAIL).split(',')[0].trim() || DEFAULT_ADMIN_EMAIL;
+export const SENDER_EMAIL = (process.env.SENDER_EMAIL || process.env.SUPPORT_EMAIL || DEFAULT_ADMIN_EMAIL).trim();
 const rawSenderName = process.env.SENDER_NAME;
 export const SENDER_NAME = (rawSenderName && rawSenderName !== 'Maison Milai' ? rawSenderName : 'Maison Milau').trim();
 
@@ -77,26 +80,99 @@ export function hasResendConfig(): boolean {
 
 export function getSmtpCredentials() {
   const smtpHost = (process.env.SMTP_HOST || process.env.SMTP_SERVER || 'smtp.gmail.com').trim();
-  const smtpPort = Number(process.env.SMTP_PORT) || 587;
-  const smtpSecure = process.env.SMTP_SECURE === 'true' || smtpPort === 465;
+  const smtpPort = Number(process.env.SMTP_PORT) || 465;
+  const smtpSecure =
+    process.env.SMTP_SECURE !== undefined
+      ? process.env.SMTP_SECURE === 'true'
+      : smtpPort === 465;
   const rawUser = process.env.SMTP_USER || process.env.EMAIL_USER || process.env.GMAIL_USER || '';
   const smtpUser = rawUser.replace(/^SMTP_USER\s*[:=]?\s*/i, '').trim();
-  const smtpPass = (
+  const rawPass = (
     process.env.SMTP_PASS ||
     process.env.EMAIL_PASS ||
     process.env.GMAIL_APP_PASSWORD ||
     process.env.GMAIL_PASS ||
     ''
   ).trim();
+  // Google displays 16-character App Passwords with spaces (e.g. "abcd efgh ijkl mnop"); strip whitespace for Gmail SMTP.
+  const smtpPass = smtpHost.toLowerCase().includes('gmail')
+    ? rawPass.replace(/\s+/g, '')
+    : rawPass;
   return { smtpHost, smtpPort, smtpSecure, smtpUser, smtpPass };
 }
 
-export function getAdminRecipients(): string[] {
-  const raw = process.env.ADMIN_EMAIL || WEBOWNER_EMAIL || 'maisonmilau@gmail.com';
-  return raw
+export function getPrimaryAdminEmail(): string {
+  const raw = process.env.ADMIN_EMAIL || DEFAULT_ADMIN_EMAIL;
+  const parsed = raw
     .split(',')
     .map((e) => e.trim())
     .filter((e) => e.includes('@'));
+  return parsed[0] || DEFAULT_ADMIN_EMAIL;
+}
+
+export function getAdminCcRecipients(excludeRecipient?: string): string[] {
+  const primaryLower = (excludeRecipient || getPrimaryAdminEmail()).toLowerCase();
+  const envAdminExtras = (process.env.ADMIN_EMAIL || '')
+    .split(',')
+    .map((e) => e.trim())
+    .filter((e) => e.includes('@'));
+  const envCcExtras = (process.env.ADMIN_CC_EMAIL || process.env.ADMIN_CC || '')
+    .split(',')
+    .map((e) => e.trim())
+    .filter((e) => e.includes('@'));
+
+  const seen = new Set<string>([primaryLower]);
+  const result: string[] = [];
+
+  for (const candidate of [DEFAULT_ADMIN_CC, ...envCcExtras, ...envAdminExtras]) {
+    const clean = candidate.trim();
+    const key = clean.toLowerCase();
+    if (clean.includes('@') && !seen.has(key)) {
+      seen.add(key);
+      result.push(clean);
+    }
+  }
+  return result;
+}
+
+export function getAdminRecipients(): string[] {
+  const primary = getPrimaryAdminEmail();
+  return [primary, ...getAdminCcRecipients(primary)];
+}
+
+export function getEmailConfigStatus() {
+  const resendConfigured = hasResendConfig();
+  const smtp = getSmtpCredentials();
+  const smtpConfigured = Boolean(smtp.smtpUser && smtp.smtpPass);
+  const primaryAdmin = getPrimaryAdminEmail();
+  const adminCc = getAdminCcRecipients(primaryAdmin);
+  const maskedSmtpUser = smtp.smtpUser
+    ? smtp.smtpUser.replace(/^(.{2})(.*)(@.*)$/, (_, a, b, c) => `${a}${'*'.repeat(Math.min(b.length, 6))}${c}`)
+    : null;
+
+  return {
+    configured: resendConfigured || smtpConfigured,
+    provider: resendConfigured
+      ? smtpConfigured
+        ? 'Resend API + SMTP fallback'
+        : 'Resend API'
+      : smtpConfigured
+      ? `SMTP (${smtp.smtpHost}:${smtp.smtpPort})`
+      : 'Geen provider geconfigureerd',
+    resendConfigured,
+    smtpConfigured,
+    smtpHost: smtp.smtpHost,
+    smtpPort: smtp.smtpPort,
+    smtpSecure: smtp.smtpSecure,
+    smtpUserMasked: maskedSmtpUser,
+    adminEmail: primaryAdmin,
+    adminCc,
+    senderEmail: (process.env.SENDER_EMAIL || smtp.smtpUser || SENDER_EMAIL || DEFAULT_ADMIN_EMAIL).trim(),
+    missingMessage:
+      !resendConfigured && !smtpConfigured
+        ? 'Geen e-mailprovider ingesteld. Voeg SMTP_USER + SMTP_PASS (Gmail app-wachtwoord van 16 tekens) of RESEND_API_KEY toe in Settings → Secrets.'
+        : null,
+  };
 }
 
 export function escapeHtml(input: unknown): string {
@@ -150,37 +226,61 @@ export async function getTransporter(): Promise<Transporter> {
 /**
  * Perform a real-time SMTP connection, authentication, and transmission test to a specific address
  */
-export async function performSmtpDiagnosticTest(targetEmail = 'maisonmilau@gmail.com') {
+export async function performSmtpDiagnosticTest(targetEmail = getPrimaryAdminEmail()) {
   resetTransporterCache();
 
-  const smtpHost = process.env.SMTP_HOST || process.env.SMTP_SERVER || 'smtp.gmail.com';
-  const smtpPort = Number(process.env.SMTP_PORT) || 465;
-  const smtpSecure = process.env.SMTP_SECURE === 'true' || smtpPort === 465;
-  const rawUser = process.env.SMTP_USER || process.env.EMAIL_USER || process.env.GMAIL_USER || '';
-  const smtpUser = rawUser.replace(/^SMTP_USER\s*[:=]?\s*/i, '').trim();
-  const rawPass = process.env.SMTP_PASS || process.env.EMAIL_PASS || process.env.GMAIL_APP_PASSWORD || process.env.GMAIL_PASS || '';
-  const smtpPass = rawPass.trim();
+  const { smtpHost, smtpPort, smtpSecure, smtpUser, smtpPass } = getSmtpCredentials();
+  const resendConfigured = hasResendConfig();
+  const adminCc = getAdminCcRecipients(targetEmail);
 
   console.log('\n[SMTP DIAGNOSTICS TEST START] =======================================');
-  console.log(`[SMTP DIAGNOSTICS] Loaded host: ${smtpHost}`);
-  console.log(`[SMTP DIAGNOSTICS] Loaded port: ${smtpPort}`);
-  console.log(`[SMTP DIAGNOSTICS] Loaded secure: ${smtpSecure}`);
-  console.log(`[SMTP DIAGNOSTICS] Loaded user: "${smtpUser}"`);
-  console.log(`[SMTP DIAGNOSTICS] Loaded pass length: ${smtpPass.length}`);
-  console.log(`[SMTP DIAGNOSTICS] Target recipient: ${targetEmail}`);
+  console.log(`[SMTP DIAGNOSTICS] Resend configured: ${resendConfigured}`);
+  console.log(`[SMTP DIAGNOSTICS] Loaded host: ${smtpHost}:${smtpPort} (secure=${smtpSecure})`);
+  console.log(`[SMTP DIAGNOSTICS] SMTP user configured: ${Boolean(smtpUser)}, pass length: ${smtpPass.length}`);
+  console.log(`[SMTP DIAGNOSTICS] Target recipient: ${targetEmail} (CC: ${adminCc.join(', ') || 'geen'})`);
 
   if (!smtpUser || !smtpPass) {
+    if (resendConfigured) {
+      const resendTest = await sendEmail({
+        type: 'admin_diagnostic_test',
+        recipient: targetEmail,
+        cc: adminCc,
+        subject: `[E-mail Live Test] Maison Milau · ${new Date().toLocaleTimeString('nl-BE')}`,
+        preview: 'Live verificatie van e-mailverzending via Resend API',
+        text: `Beste Laurent,\n\nDit is een live verificatie-e-mail verzonden via Resend API.\n\nOntvanger: ${targetEmail}\nCC: ${adminCc.join(', ') || 'geen'}\nDatum: ${new Date().toLocaleString('nl-BE')}`,
+      });
+      return {
+        provider: 'Resend API',
+        smtpHost,
+        smtpPort,
+        smtpSecure,
+        smtpUser: '(via Resend API)',
+        passConfigured: false,
+        resendConfigured: true,
+        adminEmail: getPrimaryAdminEmail(),
+        adminCc: getAdminCcRecipients(),
+        authResult: resendTest.status === 'sent' ? ('success' as const) : ('failed' as const),
+        exactSmtpResponse: resendTest.status === 'sent' ? `Resend accepted (${resendTest.messageId})` : resendTest.error || 'Resend rejected',
+        messageId: resendTest.messageId || null,
+        deliveryStatus: resendTest.status === 'sent' ? ('accepted' as const) : ('failed' as const),
+        error: resendTest.error,
+      };
+    }
+
     return {
       smtpHost,
       smtpPort,
       smtpSecure,
       smtpUser: smtpUser || '(niet geconfigureerd)',
       passConfigured: Boolean(smtpPass),
+      resendConfigured: false,
+      adminEmail: getPrimaryAdminEmail(),
+      adminCc: getAdminCcRecipients(),
       authResult: 'failed' as const,
-      exactSmtpResponse: 'Geen SMTP_USER of SMTP_PASS gevonden in omgevingsvariabelen.',
+      exactSmtpResponse: 'Geen SMTP_USER/SMTP_PASS of RESEND_API_KEY gevonden in omgevingsvariabelen.',
       messageId: null,
       deliveryStatus: 'failed' as const,
-      error: 'Ontbrekende SMTP inloggegevens in environment variables.',
+      error: 'Ontbrekende e-mailprovider in omgevingsvariabelen. Stel SMTP_USER + SMTP_PASS (Gmail app-wachtwoord) of RESEND_API_KEY in bij Settings → Secrets.',
     };
   }
 
@@ -192,10 +292,8 @@ export async function performSmtpDiagnosticTest(targetEmail = 'maisonmilau@gmail
       user: smtpUser,
       pass: smtpPass,
     },
-    debug: true,
-    logger: true,
     tls: {
-      rejectUnauthorized: false,
+      rejectUnauthorized: true,
     },
   });
 
@@ -204,16 +302,16 @@ export async function performSmtpDiagnosticTest(targetEmail = 'maisonmilau@gmail
   let authError: any = null;
 
   try {
-    console.log('[SMTP DIAGNOSTICS] Verifying connection & authenticating with Gmail...');
+    console.log('[SMTP DIAGNOSTICS] Verifying connection & authenticating with SMTP...');
     await transporter.verify();
     authSuccess = true;
     exactSmtpResponse = '235 2.7.0 Accepted: Authentication succeeded';
-    console.log('[SMTP DIAGNOSTICS] ✅ Gmail SMTP Authentication succeeded!');
+    console.log('[SMTP DIAGNOSTICS] ✅ SMTP Authentication succeeded!');
   } catch (err: any) {
     authSuccess = false;
     authError = err;
     exactSmtpResponse = err.response || err.message;
-    console.error('[SMTP DIAGNOSTICS] ❌ Gmail SMTP Authentication failed:', exactSmtpResponse);
+    console.error('[SMTP DIAGNOSTICS] ❌ SMTP Authentication failed:', exactSmtpResponse);
   }
 
   if (!authSuccess) {
@@ -222,6 +320,8 @@ export async function performSmtpDiagnosticTest(targetEmail = 'maisonmilau@gmail
       smtpPort,
       smtpSecure,
       smtpUser,
+      adminEmail: getPrimaryAdminEmail(),
+      adminCc: getAdminCcRecipients(),
       authResult: 'failed' as const,
       exactSmtpResponse,
       messageId: null,
@@ -234,27 +334,29 @@ export async function performSmtpDiagnosticTest(targetEmail = 'maisonmilau@gmail
 
   // Attempt to send real message
   try {
-    console.log(`[SMTP DIAGNOSTICS] Sending real test email to ${targetEmail}...`);
+    console.log(`[SMTP DIAGNOSTICS] Sending real test email to ${targetEmail} (CC: ${adminCc.join(', ')})...`);
     const info = await transporter.sendMail({
       from: `"${SENDER_NAME}" <${smtpUser}>`,
       to: targetEmail,
+      ...(adminCc.length > 0 ? { cc: adminCc } : {}),
       subject: `[SMTP Live Test] Maison Milau Delivery Verification · ${new Date().toLocaleTimeString('nl-BE')}`,
-      text: `Beste Laurent,\n\nDit is een live verificatie-e-mail verzonden via Google SMTP (${smtpHost}:${smtpPort}).\n\nVerzonden naar: ${targetEmail}\nDatum: ${new Date().toLocaleString('nl-BE')}\n\nAls u dit bericht ontvangt in uw inbox, functioneert de e-mailtransmissie vlekkeloos.\n\nWarme groeten,\nMaison Milau Systeembeheer`,
+      text: `Beste Laurent,\n\nDit is een live verificatie-e-mail verzonden via SMTP (${smtpHost}:${smtpPort}).\n\nVerzonden naar: ${targetEmail}\nCC: ${adminCc.join(', ') || 'geen'}\nDatum: ${new Date().toLocaleString('nl-BE')}\n\nAls u dit bericht ontvangt in uw inbox, functioneert de e-mailtransmissie vlekkeloos.\n\nWarme groeten,\nMaison Milau Systeembeheer`,
       html: buildHtmlWrapper(
         'Live SMTP Afleveringstest',
-        `Verzonden naar ${targetEmail} via ${smtpHost}`,
+        `Verzonden naar ${escapeHtml(targetEmail)} via ${escapeHtml(smtpHost)}`,
         `<p>Beste Laurent,</p>
-        <p>Dit is een <strong>live verificatie-e-mail</strong> verstuurd via het geauthenticeerde Google SMTP-kanaal.</p>
+        <p>Dit is een <strong>live verificatie-e-mail</strong> verstuurd via het geauthenticeerde SMTP-kanaal.</p>
         <div class="box">
           <p style="margin:0 0 6px 0;font-weight:600;">Verzenddetails:</p>
           <p style="margin:0;font-size:14px;">
-            Host: <code>${smtpHost}:${smtpPort}</code><br>
-            Afzender: <code>${smtpUser}</code><br>
-            Ontvanger: <code>${targetEmail}</code><br>
-            Tijdstip: <strong>${new Date().toLocaleString('nl-BE')}</strong>
+            Host: <code>${escapeHtml(smtpHost)}:${smtpPort}</code><br>
+            Afzender: <code>${escapeHtml(smtpUser)}</code><br>
+            Ontvanger: <code>${escapeHtml(targetEmail)}</code><br>
+            CC: <code>${escapeHtml(adminCc.join(', ') || 'geen')}</code><br>
+            Tijdstip: <strong>${escapeHtml(new Date().toLocaleString('nl-BE'))}</strong>
           </p>
         </div>
-        <p>Als u dit bericht leest in uw inbox, heeft Gmail de authenticatie geaccepteerd en het bericht direct afgeleverd.</p>`
+        <p>Als u dit bericht leest in uw inbox, heeft de mailserver de authenticatie geaccepteerd en het bericht direct afgeleverd.</p>`
       ),
     });
 
@@ -350,6 +452,7 @@ function buildHtmlWrapper(title: string, preheader: string, contentHtml: string)
 export async function sendEmail(options: {
   type: string;
   recipient: string;
+  cc?: string | string[];
   subject: string;
   preview: string;
   text: string;
@@ -357,24 +460,27 @@ export async function sendEmail(options: {
   replyTo?: string;
   attachments?: any[];
 }): Promise<EmailLogEntry> {
-  const { type, recipient, subject, preview, text, html, replyTo, attachments } = options;
+  const { type, recipient, cc, subject, preview, text, html, replyTo, attachments } = options;
   const logId = `eml-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
 
-  console.log(`[AUTH] EMAIL_ATTEMPT: Type=${type}, Recipient=${recipient}`);
-  console.log(`\n[EMAIL SEND ATTEMPT] =================================================`);
-  console.log(`[EMAIL SEND ATTEMPT] Type: ${type}`);
-  console.log(`[EMAIL SEND ATTEMPT] Recipient Address: "${recipient}"`);
-  console.log(`[EMAIL SEND ATTEMPT] Sender: "${SENDER_NAME}" <${SENDER_EMAIL}>`);
-  console.log(`[EMAIL SEND ATTEMPT] Subject: "${subject}"`);
-  console.log(`[EMAIL SEND ATTEMPT] Attachments count: ${attachments ? attachments.length : 0}`);
-  console.log(`[EMAIL SEND ATTEMPT] =================================================`);
+  const recipientLower = String(recipient || '').trim().toLowerCase();
+  const ccList = Array.from(
+    new Set(
+      (Array.isArray(cc) ? cc : cc ? [cc] : [])
+        .flatMap((entry) => String(entry || '').split(','))
+        .map((e) => e.trim())
+        .filter((e) => e.includes('@') && e.toLowerCase() !== recipientLower)
+    )
+  );
+
+  console.log(`[AUTH] EMAIL_ATTEMPT: Type=${type}, Recipient=${recipient}${ccList.length ? `, CC=${ccList.join(', ')}` : ''}`);
 
   const smtpCreds = getSmtpCredentials();
   const effectiveSenderEmail = (
     process.env.SENDER_EMAIL ||
     smtpCreds.smtpUser ||
     SENDER_EMAIL ||
-    'maisonmilau@gmail.com'
+    DEFAULT_ADMIN_EMAIL
   ).trim();
   const htmlBody =
     html ||
@@ -388,6 +494,7 @@ export async function sendEmail(options: {
     id: logId,
     type,
     recipient,
+    ...(ccList.length > 0 ? { cc: ccList.join(', ') } : {}),
     sender: `"${SENDER_NAME}" <${effectiveSenderEmail}>`,
     subject,
     preview,
@@ -401,7 +508,7 @@ export async function sendEmail(options: {
 
   emailNotificationLogs.unshift(logEntry);
 
-  let lastError: any = null;
+  const providerErrors: string[] = [];
 
   // 1. Try Resend HTTPS API first when RESEND_API_KEY is configured (works reliably over port 443)
   const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
@@ -412,6 +519,7 @@ export async function sendEmail(options: {
       const payload: Record<string, any> = {
         from: resendFrom,
         to: [recipient],
+        ...(ccList.length > 0 ? { cc: ccList } : {}),
         reply_to: replyTo || effectiveSenderEmail,
         subject,
         text,
@@ -442,28 +550,35 @@ export async function sendEmail(options: {
         logEntry.status = 'sent';
         logEntry.messageId = resendJson.id;
         logEntry.provider = 'Resend API';
-        console.log(`[EMAIL SUCCESS] Sent via Resend API to ${recipient} (id: ${resendJson.id})`);
+        console.log(`[EMAIL SUCCESS] Sent via Resend API to ${recipient}${ccList.length ? ` (CC: ${ccList.join(', ')})` : ''} (id: ${resendJson.id})`);
         activityStore.logActivity({
           type: 'email_sent',
           title: 'E-mail Verzonden',
-          detail: `${type} · ${recipient}`,
+          detail: `${type} · ${recipient}${ccList.length ? ` (CC: ${ccList.join(', ')})` : ''}`,
           status: 'success',
-          metadata: { type, recipient, subject, messageId: resendJson.id, provider: 'Resend API' },
+          metadata: { type, recipient, cc: ccList, subject, messageId: resendJson.id, provider: 'Resend API' },
         }).catch(() => {});
         return logEntry;
       }
 
-      lastError = new Error(resendJson?.message || `Resend HTTP ${resendRes.status}`);
-      console.error(`[EMAIL ERROR] Resend API rejected email to ${recipient}:`, lastError.message);
+      const resendDetail = resendJson?.message || `Resend HTTP ${resendRes.status}`;
+      const resendMsg =
+        resendRes.status === 403
+          ? `${resendDetail} (Controleer of het afzenderdomein geverifieerd is in Resend, of stel RESEND_FROM in.)`
+          : resendDetail;
+      providerErrors.push(`Resend: ${resendMsg}`);
+      console.error(`[EMAIL ERROR] Resend API rejected email to ${recipient}:`, resendMsg);
     } catch (resendErr: any) {
-      lastError = resendErr;
-      console.error(`[EMAIL ERROR] Resend API error for ${recipient}:`, resendErr?.message || resendErr);
+      const resendMsg = resendErr?.message || String(resendErr);
+      providerErrors.push(`Resend: ${resendMsg}`);
+      console.error(`[EMAIL ERROR] Resend API error for ${recipient}:`, resendMsg);
     }
   }
 
   // 2. Try configured SMTP server (Gmail / Google Workspace / custom SMTP)
   if (smtpCreds.smtpUser && smtpCreds.smtpPass) {
     const maxAttempts = 2;
+    let lastSmtpMsg = '';
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       logEntry.attempts += 1;
       try {
@@ -471,6 +586,7 @@ export async function sendEmail(options: {
         const mailOptions: SendMailOptions = {
           from: `"${SENDER_NAME}" <${effectiveSenderEmail}>`,
           to: recipient,
+          ...(ccList.length > 0 ? { cc: ccList } : {}),
           replyTo: replyTo || effectiveSenderEmail,
           subject,
           text,
@@ -482,33 +598,36 @@ export async function sendEmail(options: {
         logEntry.status = 'sent';
         logEntry.messageId = info.messageId;
         logEntry.provider = activeProvider;
-        console.log(`[EMAIL SUCCESS] Sent via ${activeProvider} to ${recipient} (msgId: ${info.messageId})`);
+        console.log(`[EMAIL SUCCESS] Sent via ${activeProvider} to ${recipient}${ccList.length ? ` (CC: ${ccList.join(', ')})` : ''} (msgId: ${info.messageId})`);
 
         activityStore.logActivity({
           type: 'email_sent',
           title: 'E-mail Verzonden',
-          detail: `${type} · ${recipient}`,
+          detail: `${type} · ${recipient}${ccList.length ? ` (CC: ${ccList.join(', ')})` : ''}`,
           status: 'success',
-          metadata: { type, recipient, subject, messageId: info.messageId, provider: activeProvider },
+          metadata: { type, recipient, cc: ccList, subject, messageId: info.messageId, provider: activeProvider },
         }).catch(() => {});
 
         return logEntry;
       } catch (err: any) {
-        lastError = err;
-        console.error(`[EMAIL ERROR] SMTP attempt ${attempt}/${maxAttempts} failed for ${recipient}:`, err?.message || err);
+        lastSmtpMsg = err?.message || String(err);
+        console.error(`[EMAIL ERROR] SMTP attempt ${attempt}/${maxAttempts} failed for ${recipient}:`, lastSmtpMsg);
         if (attempt < maxAttempts) {
           await new Promise((r) => setTimeout(r, 500 * attempt));
         }
       }
     }
+    if (lastSmtpMsg) {
+      providerErrors.push(`SMTP (${smtpCreds.smtpHost}:${smtpCreds.smtpPort}): ${lastSmtpMsg}`);
+    }
   } else if (!resendApiKey) {
-    lastError = new Error(
+    providerErrors.push(
       'Geen live e-mailprovider geconfigureerd (ontbrekende SMTP_USER/SMTP_PASS of RESEND_API_KEY in omgevingsvariabelen).'
     );
   }
 
   logEntry.status = 'failed';
-  logEntry.error = lastError?.message || 'Onbekende fout tijdens e-mailverzending';
+  logEntry.error = providerErrors.join(' | ') || 'Onbekende fout tijdens e-mailverzending';
   console.error(`[EMAIL FAILURE] Type=${type}, Recipient=${recipient}, Error=${logEntry.error}`);
 
   activityStore.logActivity({
@@ -570,28 +689,31 @@ U kunt rechtstreeks op deze e-mail antwoorden om contact op te nemen met de klan
 
   const adminHtml = buildHtmlWrapper(
     'Nieuw Contactbericht',
-    `Nieuw bericht van ${data.customerName} (#${ticketRef})`,
+    `Nieuw bericht van ${escapeHtml(data.customerName)} (#${escapeHtml(ticketRef)})`,
     `<p>Er is zojuist een nieuw bericht binnengekomen via het contactformulier:</p>
     <div class="box">
       <table>
-        <tr><th>Ticket#:</th><td><strong>#${ticketRef}</strong></td></tr>
-        <tr><th>Naam:</th><td>${data.customerName}</td></tr>
-        <tr><th>E-mail:</th><td><a href="mailto:${data.customerEmail}">${data.customerEmail}</a></td></tr>
-        <tr><th>Telefoon:</th><td>${data.phone || 'Niet opgegeven'}</td></tr>
-        <tr><th>Categorie:</th><td>${data.category || 'Algemeen'}</td></tr>
-        <tr><th>Ordernummer:</th><td>${data.orderNumber || 'Geen'}</td></tr>
-        <tr><th>Onderwerp:</th><td><strong>${data.subject}</strong></td></tr>
+        <tr><th>Ticket#:</th><td><strong>#${escapeHtml(ticketRef)}</strong></td></tr>
+        <tr><th>Naam:</th><td>${escapeHtml(data.customerName)}</td></tr>
+        <tr><th>E-mail:</th><td><a href="mailto:${escapeHtml(data.customerEmail)}">${escapeHtml(data.customerEmail)}</a></td></tr>
+        <tr><th>Telefoon:</th><td>${escapeHtml(data.phone || 'Niet opgegeven')}</td></tr>
+        <tr><th>Categorie:</th><td>${escapeHtml(data.category || 'Algemeen')}</td></tr>
+        <tr><th>Ordernummer:</th><td>${escapeHtml(data.orderNumber || 'Geen')}</td></tr>
+        <tr><th>Onderwerp:</th><td><strong>${escapeHtml(data.subject)}</strong></td></tr>
       </table>
       <p style="margin-top:16px;font-weight:600;">Bericht van klant:</p>
-      <div style="background:#fff;padding:16px;border-radius:8px;border:1px solid #e7e5e4;white-space:pre-wrap;color:#1c1917;">${data.message}</div>
+      <div style="background:#fff;padding:16px;border-radius:8px;border:1px solid #e7e5e4;white-space:pre-wrap;color:#1c1917;">${escapeHtml(data.message)}</div>
     </div>
-    <a href="mailto:${data.customerEmail}?subject=Re: [${ticketRef}] ${encodeURIComponent(data.subject)}" class="btn">Beantwoord ${data.customerName}</a>`
+    <a href="mailto:${escapeHtml(data.customerEmail)}?subject=Re: [${encodeURIComponent(ticketRef)}] ${encodeURIComponent(data.subject)}" class="btn">Beantwoord ${escapeHtml(data.customerName)}</a>`
   );
 
-  console.log(`[CONTACT WORKFLOW AUDIT] Step 3: Dispatching Administrator notification email...`);
+  const primaryAdmin = getPrimaryAdminEmail();
+  const adminCc = getAdminCcRecipients(primaryAdmin);
+  console.log(`[CONTACT WORKFLOW AUDIT] Step 3: Dispatching Administrator notification email to ${primaryAdmin} (CC: ${adminCc.join(', ')})...`);
   const adminResult = await sendEmail({
     type: 'contact_form_admin',
-    recipient: WEBOWNER_EMAIL,
+    recipient: primaryAdmin,
+    cc: adminCc,
     replyTo: data.customerEmail,
     subject: adminSubject,
     preview: `Bericht van ${data.customerName}: ${data.subject}`,
@@ -679,9 +801,11 @@ ${user.companyName ? `Bedrijf: ${user.companyName}\nBTW: ${user.vatNumber || 'Ni
 Datum: ${new Date().toLocaleString('nl-BE')}`;
 
   console.log(`[EMAIL] Sending admin registration alert for: ${user.email}`);
+  const primaryAdmin = getPrimaryAdminEmail();
   return sendEmail({
     type: 'admin_registration',
-    recipient: WEBOWNER_EMAIL,
+    recipient: primaryAdmin,
+    cc: getAdminCcRecipients(primaryAdmin),
     subject: adminSubject,
     preview: `Nieuwe klant geregistreerd: ${user.name}`,
     text: adminText,
@@ -954,20 +1078,22 @@ Dit is een automatische beheerdersnotificatie.`;
 
   const html = buildHtmlWrapper(
     isReq ? 'Beheerdersnotificatie: Wachtwoordreset Aangevraagd' : 'Beheerdersnotificatie: Wachtwoord Gewijzigd',
-    `Wachtwoordupdate voor ${user.email}`,
+    `Wachtwoordupdate voor ${escapeHtml(user.email)}`,
     `<p>Beste Laurent,</p>
     <p>Er is zojuist een <strong>${isReq ? 'wachtwoordreset aangevraagd' : 'wachtwoord succesvol gewijzigd'}</strong> op Maison Milau:</p>
     <div class="box">
-      <p style="margin: 0 0 6px 0;"><strong>E-mail:</strong> ${user.email}</p>
-      <p style="margin: 0 0 6px 0;"><strong>Naam:</strong> ${user.name || 'N/A'}</p>
-      <p style="margin: 0 0 6px 0;"><strong>Gebruiker-ID:</strong> ${user.id || 'N/A'}</p>
-      <p style="margin: 0;"><strong>Tijdstip:</strong> ${new Date().toLocaleString('nl-BE')}</p>
+      <p style="margin: 0 0 6px 0;"><strong>E-mail:</strong> ${escapeHtml(user.email)}</p>
+      <p style="margin: 0 0 6px 0;"><strong>Naam:</strong> ${escapeHtml(user.name || 'N/A')}</p>
+      <p style="margin: 0 0 6px 0;"><strong>Gebruiker-ID:</strong> ${escapeHtml(user.id || 'N/A')}</p>
+      <p style="margin: 0;"><strong>Tijdstip:</strong> ${escapeHtml(new Date().toLocaleString('nl-BE'))}</p>
     </div>`
   );
 
+  const primaryAdmin = getPrimaryAdminEmail();
   return sendEmail({
     type: isReq ? 'admin_password_reset_request_alert' : 'admin_password_reset_success_alert',
-    recipient: WEBOWNER_EMAIL,
+    recipient: primaryAdmin,
+    cc: getAdminCcRecipients(primaryAdmin),
     subject,
     preview: `Beheerdersnotificatie voor account ${user.email}`,
     text,
@@ -1187,34 +1313,25 @@ Controleer de bestelling in het admin panel: ${baseAppUrl}/admin`;
     </div>`
   );
 
-  const adminRecipients = getAdminRecipients();
-  let adminSent = false;
-  let lastAdminError: string | undefined;
-  let adminProvider: string | undefined;
+  const primaryAdmin = getPrimaryAdminEmail();
+  const adminCc = getAdminCcRecipients(primaryAdmin);
+  const adminLog = await sendEmail({
+    type: 'order_notification_admin',
+    recipient: primaryAdmin,
+    cc: adminCc,
+    subject: adminSubject,
+    preview: `Nieuwe bestelling #${order.orderNumber} (€${(Number(order.total) || 0).toFixed(2)})`,
+    text: adminText,
+    html: adminHtml,
+    attachments: invoiceAttachment,
+  });
 
-  for (const adminRecipient of adminRecipients) {
-    const adminLog = await sendEmail({
-      type: 'order_notification_admin',
-      recipient: adminRecipient,
-      subject: adminSubject,
-      preview: `Nieuwe bestelling #${order.orderNumber} (€${(Number(order.total) || 0).toFixed(2)})`,
-      text: adminText,
-      html: adminHtml,
-      attachments: invoiceAttachment,
-    });
-    if (adminLog.status === 'sent') {
-      adminSent = true;
-      adminProvider = adminLog.provider;
-    } else {
-      lastAdminError = adminLog.error;
-    }
-  }
-
+  const adminSent = adminLog.status === 'sent';
   return {
     customerSent: customerLog.status === 'sent',
     adminSent,
-    provider: customerLog.status === 'sent' ? customerLog.provider : adminProvider,
-    error: customerLog.error || lastAdminError,
+    provider: customerLog.status === 'sent' ? customerLog.provider : adminLog.provider,
+    error: customerLog.error || adminLog.error,
   };
 }
 
@@ -1463,51 +1580,59 @@ export async function sendAppointmentEmails(apt: {
   type: string;
   date: string;
   timeSlot: string;
+  participants?: number;
   notes?: string;
 }) {
   const typeMap: Record<string, string> = {
+    atelier_bezoek: 'Atelierbezoek & Kennismaking',
     cupping_sessie: 'Artisanale Cupping & Proeverij',
     white_label_overleg: 'White Label & Huisblend Bespreking',
     barista_training: 'Barista & Extractie Workshop',
     apparatuur_advies: 'Espressomachine & Molen Consultatie',
   };
-  const typeLabel = typeMap[apt.type] || apt.type;
+  const typeLabel = typeMap[apt.type] || apt.type || 'Atelierbezoek';
+  const participantsCount = Number(apt.participants) > 0 ? Number(apt.participants) : 1;
+  const primaryAdmin = getPrimaryAdminEmail();
+  const adminCc = getAdminCcRecipients(primaryAdmin);
 
   // Customer Confirmation
   const customerSubject = `Afspraakbevestiging: ${typeLabel} op ${apt.date}`;
   const customerText = `Beste ${apt.customerName},
 
-Uw afspraak bij Maison Milau is bevestigd!
+Uw aanvraag voor een bezoek aan Maison Milau is goed ontvangen!
 
 AFSPRAAKGEGEVENS:
 Type: ${typeLabel}
 Datum: ${apt.date}
 Tijdslot: ${apt.timeSlot}
+Aantal personen: ${participantsCount}
 Locatie: Maison Milau Koffiebranderij, Jef Scheirsstraat 29, 9200 Oudegem
 Opmerkingen: ${apt.notes || 'Geen'}
 
-Wij kijken ernaar uit u te verwelkomen in ons atelier. Mocht u verhinderd zijn, gelieve ons minstens 24u op voorhand te verwittigen via ${WEBOWNER_EMAIL} of +32 467 77 37 66.
+Wij kijken ernaar uit u te verwelkomen in ons atelier. Mocht u verhinderd zijn, gelieve ons minstens 24u op voorhand te verwittigen via ${primaryAdmin} of +32 467 77 37 66.
 
 Met vriendelijke groet,
 Laurent Michiels · Maison Milau`;
 
   const customerHtml = buildHtmlWrapper(
     'Afspraak Bevestigd',
-    `Uw afspraak voor ${typeLabel} op ${apt.date}`,
-    `<p>Beste ${apt.customerName},</p>
-    <p>Uw afspraak in onze micro-branderij te Oudegem is succesvol vastgelegd.</p>
+    `Uw aanvraag voor ${escapeHtml(typeLabel)} op ${escapeHtml(apt.date)}`,
+    `<p>Beste ${escapeHtml(apt.customerName)},</p>
+    <p>Uw afspraak in onze micro-branderij te Oudegem is succesvol geregistreerd.</p>
     <div class="box">
       <table>
-        <tr><th>Activiteit:</th><td><strong>${typeLabel}</strong></td></tr>
-        <tr><th>Datum:</th><td>${apt.date}</td></tr>
-        <tr><th>Tijd:</th><td>${apt.timeSlot}</td></tr>
+        <tr><th>Activiteit:</th><td><strong>${escapeHtml(typeLabel)}</strong></td></tr>
+        <tr><th>Datum:</th><td>${escapeHtml(apt.date)}</td></tr>
+        <tr><th>Tijd:</th><td>${escapeHtml(apt.timeSlot)}</td></tr>
+        <tr><th>Personen:</th><td>${participantsCount}</td></tr>
         <tr><th>Locatie:</th><td>Maison Milau Atelier<br>Jef Scheirsstraat 29, 9200 Oudegem</td></tr>
+        ${apt.notes ? `<tr><th>Opmerkingen:</th><td>${escapeHtml(apt.notes)}</td></tr>` : ''}
       </table>
     </div>
     <p style="font-size:13px;color:#78716c;">Gratis parkeergelegenheid aan de branderij. Koffie staat vers gebrand klaar!</p>`
   );
 
-  await sendEmail({
+  const customerResult = await sendEmail({
     type: 'appointment_confirmation_customer',
     recipient: apt.email,
     subject: customerSubject,
@@ -1516,11 +1641,11 @@ Laurent Michiels · Maison Milau`;
     html: customerHtml,
   });
 
-  // Admin Notification
+  // Admin Notification (maisonmilau@gmail.com + CC michiels.laurent@yahoo.com)
   const adminSubject = `[Nieuwe Afspraak] ${typeLabel} met ${apt.customerName} (${apt.date})`;
   const adminText = `Beste Laurent,
 
-Er is een nieuwe afspraak geboekt in het atelier:
+Er is een nieuw atelierbezoek / afspraak aangevraagd:
 
 Klant: ${apt.customerName}
 E-mail: ${apt.email}
@@ -1528,15 +1653,40 @@ Telefoon: ${apt.phone || 'Niet opgegeven'}
 Type: ${typeLabel}
 Datum: ${apt.date}
 Tijdslot: ${apt.timeSlot}
+Aantal personen: ${participantsCount}
 Notities: ${apt.notes || 'Geen'}`;
 
-  await sendEmail({
+  const adminHtml = buildHtmlWrapper(
+    'Nieuwe Afspraak Aangevraagd',
+    `${escapeHtml(typeLabel)} · ${escapeHtml(apt.customerName)} (${escapeHtml(apt.date)})`,
+    `<p>Beste Laurent,</p>
+    <p>Er is een nieuw atelierbezoek aangevraagd via de website:</p>
+    <div class="box">
+      <table>
+        <tr><th>Klant:</th><td><strong>${escapeHtml(apt.customerName)}</strong></td></tr>
+        <tr><th>E-mail:</th><td><a href="mailto:${escapeHtml(apt.email)}">${escapeHtml(apt.email)}</a></td></tr>
+        <tr><th>Telefoon:</th><td>${escapeHtml(apt.phone || 'Niet opgegeven')}</td></tr>
+        <tr><th>Type:</th><td>${escapeHtml(typeLabel)}</td></tr>
+        <tr><th>Datum:</th><td>${escapeHtml(apt.date)}</td></tr>
+        <tr><th>Tijdslot:</th><td>${escapeHtml(apt.timeSlot)}</td></tr>
+        <tr><th>Aantal personen:</th><td>${participantsCount}</td></tr>
+        <tr><th>Notities:</th><td>${escapeHtml(apt.notes || 'Geen')}</td></tr>
+      </table>
+    </div>`
+  );
+
+  const adminResult = await sendEmail({
     type: 'appointment_notification_admin',
-    recipient: WEBOWNER_EMAIL,
+    recipient: primaryAdmin,
+    cc: adminCc,
+    replyTo: apt.email,
     subject: adminSubject,
     preview: `Afspraak geboekt: ${apt.customerName} op ${apt.date}`,
     text: adminText,
+    html: adminHtml,
   });
+
+  return { customerResult, adminResult };
 }
 
 /**
@@ -1589,9 +1739,11 @@ Laurent Michiels · Maison Milau`;
     html: customerHtml,
   });
 
+  const primaryAdmin = getPrimaryAdminEmail();
   await sendEmail({
     type: 'newsletter_admin',
-    recipient: WEBOWNER_EMAIL,
+    recipient: primaryAdmin,
+    cc: getAdminCcRecipients(primaryAdmin),
     subject: `[Nieuwsbrief] Nieuwe aanmelding: ${email}`,
     preview: `Nieuwe nieuwsbriefaanmelding: ${email}`,
     text: `Beste Laurent,\n\nEr is zojuist een nieuwe inschrijving ontvangen voor de nieuwsbrief:\nE-mail: ${email}\nDatum: ${new Date().toLocaleString('nl-BE')}`,
@@ -1620,15 +1772,15 @@ Maison Milau Support`;
 
   const customerHtml = buildHtmlWrapper(
     'Betaling Niet Afgerond',
-    `Opnieuw betalen voor bestelling #${order.orderNumber}`,
-    `<p>Beste ${order.customerName},</p>
-    <p>Helaas is de betaling voor uw bestelling <strong>#${order.orderNumber}</strong> (€${(order.total || 0).toFixed(2)}) niet succesvol afgerond (${reason || 'geannuleerd of sessie verlopen'}).</p>
+    `Opnieuw betalen voor bestelling #${escapeHtml(order.orderNumber)}`,
+    `<p>Beste ${escapeHtml(order.customerName)},</p>
+    <p>Helaas is de betaling voor uw bestelling <strong>#${escapeHtml(order.orderNumber)}</strong> (€${(Number(order.total) || 0).toFixed(2)}) niet succesvol afgerond (${escapeHtml(reason || 'geannuleerd of sessie verlopen')}).</p>
     <div class="box">
       <p style="margin:0 0 8px 0;font-weight:600;">Geen zorgen:</p>
       <p style="margin:0;font-size:14px;">Uw bestelling is tijdelijk bewaard in ons systeem. U kunt de betaling met één klik opnieuw uitvoeren via Bancontact, iDEAL of Creditcard.</p>
     </div>
     <div style="text-align:center;margin:24px 0;">
-      <a href="${retryUrl}" class="btn">Betaling Nu Voltooien</a>
+      <a href="${escapeHtml(retryUrl)}" class="btn">Betaling Nu Voltooien</a>
     </div>`
   );
 
@@ -1641,12 +1793,14 @@ Maison Milau Support`;
     html: customerHtml,
   });
 
+  const primaryAdmin = getPrimaryAdminEmail();
   await sendEmail({
     type: 'admin_payment_failed',
-    recipient: WEBOWNER_EMAIL,
-    subject: `[Betaling Mislukt] Order #${order.orderNumber} (€${(order.total || 0).toFixed(2)})`,
+    recipient: primaryAdmin,
+    cc: getAdminCcRecipients(primaryAdmin),
+    subject: `[Betaling Mislukt] Order #${order.orderNumber} (€${(Number(order.total) || 0).toFixed(2)})`,
     preview: `Betaling mislukt voor order #${order.orderNumber}`,
-    text: `Beste Laurent,\n\nDe betaling voor order #${order.orderNumber} van klant ${order.customerName} (${order.customerEmail}) is niet geslaagd.\nBedrag: €${(order.total || 0).toFixed(2)}\nReden: ${reason || 'Geannuleerd / Time-out'}`,
+    text: `Beste Laurent,\n\nDe betaling voor order #${order.orderNumber} van klant ${order.customerName} (${order.customerEmail}) is niet geslaagd.\nBedrag: €${(Number(order.total) || 0).toFixed(2)}\nReden: ${reason || 'Geannuleerd / Time-out'}`,
   });
 }
 
@@ -1686,22 +1840,23 @@ export async function sendB2BQuoteEmails(quote: any) {
   const adminSubject = `[Maison Milau B2B] Nieuwe offerteaanvraag van ${quote.companyName}`;
   const requestKind = quote.requestType || quote.machineNeed || 'Koffiebonen leveren';
   const adminText = `Beste Laurent,\n\nEr is een nieuwe B2B aanvraag binnengekomen:\n\nBedrijf: ${quote.companyName}\nBTW: ${quote.vatNumber || 'Niet opgegeven'}\nContactpersoon: ${quote.contactPerson}\nE-mail: ${quote.email}\nTelefoon: ${quote.phone}\nSector: ${quote.sector || 'Horeca'}\nType aanvraag: ${requestKind}\nGeschat volume: ${quote.monthlyVolumeKg} kg/maand\nExtra informatie: ${quote.notes || 'Geen'}\n\nDatum: ${new Date().toLocaleString('nl-BE')}`;
+  const primaryAdmin = getPrimaryAdminEmail();
   const adminHtml = buildHtmlWrapper(
-    adminSubject,
-    `Offerteaanvraag van ${quote.companyName} (${quote.monthlyVolumeKg} kg/mnd)`,
+    escapeHtml(adminSubject),
+    `Offerteaanvraag van ${escapeHtml(quote.companyName)} (${escapeHtml(quote.monthlyVolumeKg)} kg/mnd)`,
     `<p>Beste Laurent,</p>
     <p>Er is een nieuwe B2B aanvraag ingediend:</p>
     <div class="box">
       <table style="width:100%;font-size:14px;border-collapse:collapse;">
-        <tr><td style="padding:4px 0;font-weight:600;width:140px;">Bedrijf:</td><td>${quote.companyName}</td></tr>
-        <tr><td style="padding:4px 0;font-weight:600;">BTW-nummer:</td><td>${quote.vatNumber || 'Niet opgegeven'}</td></tr>
-        <tr><td style="padding:4px 0;font-weight:600;">Contactpersoon:</td><td>${quote.contactPerson}</td></tr>
-        <tr><td style="padding:4px 0;font-weight:600;">E-mail:</td><td><a href="mailto:${quote.email}">${quote.email}</a></td></tr>
-        <tr><td style="padding:4px 0;font-weight:600;">Telefoon:</td><td><a href="tel:${quote.phone}">${quote.phone}</a></td></tr>
-        <tr><td style="padding:4px 0;font-weight:600;">Sector:</td><td>${quote.sector || 'Horeca'}</td></tr>
-        <tr><td style="padding:4px 0;font-weight:600;">Type aanvraag:</td><td>${requestKind}</td></tr>
-        <tr><td style="padding:4px 0;font-weight:600;">Maandvolume:</td><td><strong>${quote.monthlyVolumeKg} kg / maand</strong></td></tr>
-        <tr><td style="padding:4px 0;font-weight:600;">Extra informatie:</td><td>${quote.notes || 'Geen'}</td></tr>
+        <tr><td style="padding:4px 0;font-weight:600;width:140px;">Bedrijf:</td><td>${escapeHtml(quote.companyName)}</td></tr>
+        <tr><td style="padding:4px 0;font-weight:600;">BTW-nummer:</td><td>${escapeHtml(quote.vatNumber || 'Niet opgegeven')}</td></tr>
+        <tr><td style="padding:4px 0;font-weight:600;">Contactpersoon:</td><td>${escapeHtml(quote.contactPerson)}</td></tr>
+        <tr><td style="padding:4px 0;font-weight:600;">E-mail:</td><td><a href="mailto:${escapeHtml(quote.email)}">${escapeHtml(quote.email)}</a></td></tr>
+        <tr><td style="padding:4px 0;font-weight:600;">Telefoon:</td><td><a href="tel:${escapeHtml(quote.phone)}">${escapeHtml(quote.phone)}</a></td></tr>
+        <tr><td style="padding:4px 0;font-weight:600;">Sector:</td><td>${escapeHtml(quote.sector || 'Horeca')}</td></tr>
+        <tr><td style="padding:4px 0;font-weight:600;">Type aanvraag:</td><td>${escapeHtml(requestKind)}</td></tr>
+        <tr><td style="padding:4px 0;font-weight:600;">Maandvolume:</td><td><strong>${escapeHtml(quote.monthlyVolumeKg)} kg / maand</strong></td></tr>
+        <tr><td style="padding:4px 0;font-weight:600;">Extra informatie:</td><td>${escapeHtml(quote.notes || 'Geen')}</td></tr>
       </table>
     </div>`
   );
@@ -1709,21 +1864,23 @@ export async function sendB2BQuoteEmails(quote: any) {
   const customerSubject = `Ontvangstbevestiging: Uw B2B Aanvraag bij Maison Milau`;
   const customerText = `Beste ${quote.contactPerson},\n\nHartelijk dank voor uw interesse in Maison Milau koffie voor ${quote.companyName}.\n\nWij hebben uw offerteaanvraag goed ontvangen en bezorgen u binnen 24 uur een voorstel op maat.\n\nMet vriendelijke groet,\nLaurent Michiels · Maison Milau Ambachtelijke Branderij`;
   const customerHtml = buildHtmlWrapper(
-    customerSubject,
-    `Uw offerteaanvraag voor ${quote.companyName} is goed ontvangen`,
-    `<p>Beste ${quote.contactPerson},</p>
-    <p>Hartelijk dank voor uw interesse in de ambachtelijke koffie en espressomachines van Maison Milau voor <strong>${quote.companyName}</strong>.</p>
+    escapeHtml(customerSubject),
+    `Uw offerteaanvraag voor ${escapeHtml(quote.companyName)} is goed ontvangen`,
+    `<p>Beste ${escapeHtml(quote.contactPerson)},</p>
+    <p>Hartelijk dank voor uw interesse in de ambachtelijke koffie en espressomachines van Maison Milau voor <strong>${escapeHtml(quote.companyName)}</strong>.</p>
     <div class="box">
       <p style="margin:0 0 6px 0;font-weight:600;">Overzicht van uw aanvraag:</p>
-      <p style="margin:0;font-size:14px;">Sector: ${quote.sector || 'Horeca'}<br>Type aanvraag: ${requestKind}<br>Geschat verbruik: ${quote.monthlyVolumeKg} kg per maand</p>
+      <p style="margin:0;font-size:14px;">Sector: ${escapeHtml(quote.sector || 'Horeca')}<br>Type aanvraag: ${escapeHtml(requestKind)}<br>Geschat verbruik: ${escapeHtml(quote.monthlyVolumeKg)} kg per maand</p>
     </div>
     <p>Onze koffie-expert analyseert uw aanvraag en bezorgt u binnen 24 uur een passend staffel- en servicevoorstel.</p>
-    <p style="font-size:14px;color:#78716c;margin-top:20px;">Heeft u dringende vragen? U kunt ons altijd rechtstreeks bereiken op <a href="mailto:${WEBOWNER_EMAIL}" style="color:#78350f;">${WEBOWNER_EMAIL}</a>.</p>`
+    <p style="font-size:14px;color:#78716c;margin-top:20px;">Heeft u dringende vragen? U kunt ons altijd rechtstreeks bereiken op <a href="mailto:${escapeHtml(primaryAdmin)}" style="color:#78350f;">${escapeHtml(primaryAdmin)}</a>.</p>`
   );
 
   await sendEmail({
     type: 'admin_b2b',
-    recipient: WEBOWNER_EMAIL,
+    recipient: primaryAdmin,
+    cc: getAdminCcRecipients(primaryAdmin),
+    replyTo: quote.email,
     subject: adminSubject,
     preview: `B2B offerteaanvraag van ${quote.companyName}`,
     text: adminText,
@@ -1746,24 +1903,25 @@ export async function sendB2BQuoteEmails(quote: any) {
 export async function sendEventQuoteEmails(event: any) {
   const adminSubject = `[Maison Milau Events] Nieuwe catering aanvraag: ${event.eventType} op ${event.eventDate}`;
   const adminText = `Beste Laurent,\n\nEr is een nieuwe evenementen- en verhuuraanvraag binnengekomen:\n\nType: ${event.eventType}\nDatum: ${event.eventDate}\nAantal gasten: ${event.guestsCount}\nContactpersoon: ${event.contactPerson}\nE-mail: ${event.email}\nTelefoon: ${event.phone}\nMachine: ${event.machineRental}\nBarista: ${event.baristaService}\nBerekend: ~${event.calculatedBeansKg} kg bonen\nIndicatieve prijs: €${event.estimatedPrice}\nNotities: ${event.notes || 'Geen'}`;
+  const primaryAdmin = getPrimaryAdminEmail();
   const adminHtml = buildHtmlWrapper(
-    adminSubject,
-    `Catering aanvraag voor ${event.eventType} (${event.guestsCount} gasten)`,
+    escapeHtml(adminSubject),
+    `Catering aanvraag voor ${escapeHtml(event.eventType)} (${escapeHtml(event.guestsCount)} gasten)`,
     `<p>Beste Laurent,</p>
     <p>Er is een nieuwe evenementenaanvraag ontvangen:</p>
     <div class="box">
       <table style="width:100%;font-size:14px;border-collapse:collapse;">
-        <tr><td style="padding:4px 0;font-weight:600;width:140px;">Type evenement:</td><td>${event.eventType}</td></tr>
-        <tr><td style="padding:4px 0;font-weight:600;">Datum:</td><td><strong>${event.eventDate}</strong></td></tr>
-        <tr><td style="padding:4px 0;font-weight:600;">Gasten:</td><td>${event.guestsCount} personen</td></tr>
-        <tr><td style="padding:4px 0;font-weight:600;">Contactpersoon:</td><td>${event.contactPerson}</td></tr>
-        <tr><td style="padding:4px 0;font-weight:600;">E-mail:</td><td><a href="mailto:${event.email}">${event.email}</a></td></tr>
-        <tr><td style="padding:4px 0;font-weight:600;">Telefoon:</td><td><a href="tel:${event.phone}">${event.phone}</a></td></tr>
-        <tr><td style="padding:4px 0;font-weight:600;">Machine huur:</td><td>${event.machineRental}</td></tr>
-        <tr><td style="padding:4px 0;font-weight:600;">Barista service:</td><td>${event.baristaService}</td></tr>
-        <tr><td style="padding:4px 0;font-weight:600;">Bonen (geschat):</td><td>~${event.calculatedBeansKg} kg</td></tr>
-        <tr><td style="padding:4px 0;font-weight:600;">Indicatieve prijs:</td><td><strong>€${event.estimatedPrice}</strong></td></tr>
-        <tr><td style="padding:4px 0;font-weight:600;">Notities:</td><td>${event.notes || 'Geen'}</td></tr>
+        <tr><td style="padding:4px 0;font-weight:600;width:140px;">Type evenement:</td><td>${escapeHtml(event.eventType)}</td></tr>
+        <tr><td style="padding:4px 0;font-weight:600;">Datum:</td><td><strong>${escapeHtml(event.eventDate)}</strong></td></tr>
+        <tr><td style="padding:4px 0;font-weight:600;">Gasten:</td><td>${escapeHtml(event.guestsCount)} personen</td></tr>
+        <tr><td style="padding:4px 0;font-weight:600;">Contactpersoon:</td><td>${escapeHtml(event.contactPerson)}</td></tr>
+        <tr><td style="padding:4px 0;font-weight:600;">E-mail:</td><td><a href="mailto:${escapeHtml(event.email)}">${escapeHtml(event.email)}</a></td></tr>
+        <tr><td style="padding:4px 0;font-weight:600;">Telefoon:</td><td><a href="tel:${escapeHtml(event.phone)}">${escapeHtml(event.phone)}</a></td></tr>
+        <tr><td style="padding:4px 0;font-weight:600;">Machine huur:</td><td>${escapeHtml(event.machineRental)}</td></tr>
+        <tr><td style="padding:4px 0;font-weight:600;">Barista service:</td><td>${escapeHtml(event.baristaService)}</td></tr>
+        <tr><td style="padding:4px 0;font-weight:600;">Bonen (geschat):</td><td>~${escapeHtml(event.calculatedBeansKg)} kg</td></tr>
+        <tr><td style="padding:4px 0;font-weight:600;">Indicatieve prijs:</td><td><strong>€${escapeHtml(event.estimatedPrice)}</strong></td></tr>
+        <tr><td style="padding:4px 0;font-weight:600;">Notities:</td><td>${escapeHtml(event.notes || 'Geen')}</td></tr>
       </table>
     </div>`
   );
@@ -1771,21 +1929,23 @@ export async function sendEventQuoteEmails(event: any) {
   const customerSubject = `Bevestiging: Uw koffiecatering aanvraag voor ${event.eventDate}`;
   const customerText = `Beste ${event.contactPerson},\n\nBedankt voor uw aanvraag voor uw ${event.eventType} op ${event.eventDate}.\n\nOns team bekijkt momenteel de beschikbaarheid van onze espressomachines en mobiele barista bars. Wij nemen spoedig telefonisch of per e-mail contact met u op.\n\nMet gastvrije groet,\nLaurent Michiels · Maison Milau Events`;
   const customerHtml = buildHtmlWrapper(
-    customerSubject,
-    `Uw aanvraag voor ${event.eventDate} is ontvangen`,
-    `<p>Beste ${event.contactPerson},</p>
-    <p>Hartelijk dank voor uw aanvraag voor <strong>${event.eventType}</strong> op <strong>${event.eventDate}</strong> (${event.guestsCount} gasten).</p>
+    escapeHtml(customerSubject),
+    `Uw aanvraag voor ${escapeHtml(event.eventDate)} is ontvangen`,
+    `<p>Beste ${escapeHtml(event.contactPerson)},</p>
+    <p>Hartelijk dank voor uw aanvraag voor <strong>${escapeHtml(event.eventType)}</strong> op <strong>${escapeHtml(event.eventDate)}</strong> (${escapeHtml(event.guestsCount)} gasten).</p>
     <div class="box">
       <p style="margin:0 0 6px 0;font-weight:600;">Samenvatting opties:</p>
-      <p style="margin:0;font-size:14px;">Espressomachine huur: ${event.machineRental}<br>Barista service: ${event.baristaService}<br>Indicatieve richtprijs: €${event.estimatedPrice}</p>
+      <p style="margin:0;font-size:14px;">Espressomachine huur: ${escapeHtml(event.machineRental)}<br>Barista service: ${escapeHtml(event.baristaService)}<br>Indicatieve richtprijs: €${escapeHtml(event.estimatedPrice)}</p>
     </div>
     <p>Wij controleren onze agenda en nemen zo snel mogelijk contact met u op om de details af te stemmen.</p>
-    <p style="font-size:14px;color:#78716c;margin-top:20px;">Vragen? Contacteer ons via <a href="mailto:${WEBOWNER_EMAIL}" style="color:#78350f;">${WEBOWNER_EMAIL}</a>.</p>`
+    <p style="font-size:14px;color:#78716c;margin-top:20px;">Vragen? Contacteer ons via <a href="mailto:${escapeHtml(primaryAdmin)}" style="color:#78350f;">${escapeHtml(primaryAdmin)}</a>.</p>`
   );
 
   const adminResult = await sendEmail({
     type: 'admin_event',
-    recipient: WEBOWNER_EMAIL,
+    recipient: primaryAdmin,
+    cc: getAdminCcRecipients(primaryAdmin),
+    replyTo: event.email,
     subject: adminSubject,
     preview: `Evenementenaanvraag ${event.eventType} op ${event.eventDate}`,
     text: adminText,

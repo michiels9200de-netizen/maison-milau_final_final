@@ -29,6 +29,9 @@ import {
   performSmtpDiagnosticTest,
   resetTransporterCache,
   getAppBaseUrl,
+  getEmailConfigStatus,
+  getPrimaryAdminEmail,
+  getAdminCcRecipients,
 } from './server/emailService.js';
 import crypto from 'node:crypto';
 import { generateInvoicePdfBuffer, FullInvoiceData } from './server/invoicePdfService.js';
@@ -2922,7 +2925,7 @@ app.get('/api/event-quotes', (req: Request, res: Response) => {
 
 // 8. Appointments (Atelier / Cupping)
 app.post('/api/appointments', async (req: Request, res: Response) => {
-  const { customerName, email, phone, type, date, timeSlot, notes } = req.body;
+  const { customerName, email, phone, type, appointmentType, date, timeSlot, participants, notes } = req.body;
   if (!customerName || !email || !phone || !date || !timeSlot) {
     return res.status(400).json({ success: false, error: 'Gelieve alle verplichte afspraakvelden in te vullen.' });
   }
@@ -2931,32 +2934,61 @@ app.post('/api/appointments', async (req: Request, res: Response) => {
     customerName,
     email,
     phone,
-    type: type || 'atelier_bezoek',
+    type: type || appointmentType || 'atelier_bezoek',
     date,
     timeSlot,
+    participants: Number(participants) > 0 ? Number(participants) : 1,
     notes: notes || '',
     status: 'aangevraagd',
     createdAt: new Date().toISOString(),
   };
   appointments.unshift(appointment);
 
-  // Send live email confirmations to customer and administrator
+  // Send live email confirmations to visitor and admin (maisonmilau@gmail.com + CC michiels.laurent@yahoo.com)
+  let emailStatus = {
+    customerSent: false,
+    adminSent: false,
+    error: undefined as string | undefined,
+  };
   try {
-    await sendAppointmentEmails(appointment);
-    console.log(`[APPOINTMENT] ✅ Email notifications sent for appointment ${appointment.id}`);
-  } catch (e) {
+    const emailRes = await sendAppointmentEmails(appointment);
+    emailStatus = {
+      customerSent: emailRes.customerResult.status === 'sent',
+      adminSent: emailRes.adminResult.status === 'sent',
+      error: emailRes.customerResult.error || emailRes.adminResult.error,
+    };
+    if (emailStatus.customerSent && emailStatus.adminSent) {
+      console.log(`[APPOINTMENT] ✅ Email notifications sent for appointment ${appointment.id}`);
+    } else {
+      console.error(
+        `[APPOINTMENT] ❌ Email notifications incomplete for ${appointment.id} (klant=${emailStatus.customerSent}, admin=${emailStatus.adminSent}): ${emailStatus.error || 'Onbekende fout'}`
+      );
+    }
+  } catch (e: any) {
+    emailStatus.error = e?.message || 'E-mailverzending mislukt';
     console.error('[EMAIL ERROR] Appointment emails failed:', e);
   }
 
   activityStore.logActivity({
     type: 'appointment_created',
     title: 'Nieuwe Afspraak / Atelierbezoek',
-    detail: `${appointment.customerName} (${appointment.email}) · ${appointment.date} om ${appointment.timeSlot}`,
-    status: 'info',
-    metadata: { appointmentId: appointment.id, email: appointment.email, date: appointment.date, timeSlot: appointment.timeSlot },
+    detail: `${appointment.customerName} (${appointment.email}) · ${appointment.date} om ${appointment.timeSlot} (${appointment.participants} pers.)`,
+    status: emailStatus.customerSent && emailStatus.adminSent ? 'success' : 'warning',
+    metadata: {
+      appointmentId: appointment.id,
+      email: appointment.email,
+      date: appointment.date,
+      timeSlot: appointment.timeSlot,
+      participants: appointment.participants,
+      emailStatus,
+    },
   }).catch(() => {});
 
-  res.json({ success: true, message: 'Uw bezoek is ingepland. U ontvangt een bevestiging per e-mail.', data: appointment });
+  const message = emailStatus.customerSent
+    ? 'Uw bezoek is ingepland. U ontvangt een bevestiging per e-mail.'
+    : 'Uw bezoekaanvraag is goed opgeslagen in onze planning, maar de automatische bevestigingsmail kon tijdelijk niet worden verzonden. We nemen spoedig contact met u op.';
+
+  res.json({ success: true, message, emailStatus, data: appointment });
 });
 
 app.get('/api/appointments', (req: Request, res: Response) => {
@@ -4454,8 +4486,12 @@ app.get('/api/admin/export/orders.csv', (req: Request, res: Response) => {
 });
 
 // 14. Email Notifications Log, Diagnostics & Test Ping
+app.get('/api/admin/emails/status', (req: Request, res: Response) => {
+  res.json({ success: true, data: getEmailConfigStatus() });
+});
+
 app.get('/api/admin/emails', (req: Request, res: Response) => {
-  res.json({ success: true, data: emailNotificationLogs });
+  res.json({ success: true, data: emailNotificationLogs, config: getEmailConfigStatus() });
 });
 
 app.get('/api/admin/emails/audit', async (req: Request, res: Response) => {
@@ -4469,19 +4505,23 @@ app.get('/api/admin/emails/audit', async (req: Request, res: Response) => {
 
 app.post('/api/admin/emails/test', async (req: Request, res: Response) => {
   try {
-    const targetEmail = req.body?.email || WEBOWNER_EMAIL;
+    const primaryAdmin = getPrimaryAdminEmail();
+    const targetEmail = (req.body?.email || primaryAdmin).trim();
+    const includeAdminCc = !req.body?.email || targetEmail.toLowerCase() === primaryAdmin.toLowerCase();
+    const adminCc = includeAdminCc ? getAdminCcRecipients(targetEmail) : [];
     const testLog = await sendEmail({
       type: 'admin_test_ping',
       recipient: targetEmail,
+      cc: adminCc,
       subject: `[Maison Milau Test] Handmatige E-mailvalidatie · ${new Date().toLocaleTimeString('nl-BE')}`,
       preview: 'Handmatige verificatie van e-mailverzending',
-      text: `Beste Laurent,\n\nDit is een handmatig geactiveerde test vanuit het administratiepaneel om de SMTP-transmissie van Maison Milau te verifiëren.\n\nOntvanger: ${targetEmail}\nDatum: ${new Date().toLocaleString('nl-BE')}\n\nAls u dit bericht leest, is de aflevering succesvol gevalideerd.\n\nWarme groeten,\nMaison Milau Systeembeheer`,
+      text: `Beste Laurent,\n\nDit is een handmatig geactiveerde test vanuit het administratiepaneel om de e-mailtransmissie van Maison Milau te verifiëren.\n\nOntvanger: ${targetEmail}\nCC: ${adminCc.join(', ') || 'geen'}\nDatum: ${new Date().toLocaleString('nl-BE')}\n\nAls u dit bericht leest, is de aflevering succesvol gevalideerd.\n\nWarme groeten,\nMaison Milau Systeembeheer`,
     });
 
     if (testLog.status === 'failed') {
       res.status(502).json({
         success: false,
-        error: testLog.error || 'SMTP aflevering mislukt',
+        error: testLog.error || 'E-mail aflevering mislukt',
         data: testLog,
       });
       return;
@@ -4489,7 +4529,7 @@ app.post('/api/admin/emails/test', async (req: Request, res: Response) => {
 
     res.json({
       success: true,
-      message: `Test e-mail succesvol verzonden naar ${targetEmail}`,
+      message: `Test e-mail succesvol verzonden naar ${targetEmail}${adminCc.length ? ` (CC: ${adminCc.join(', ')})` : ''}`,
       messageId: testLog.messageId,
       data: testLog,
     });
