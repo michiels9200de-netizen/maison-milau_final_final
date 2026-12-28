@@ -148,7 +148,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
   const [user, setUser] = useState<User | null>(null);
   const [company, setCompany] = useState<Company | null>(null);
-  const [wishlist, setWishlist] = useState<string[]>(['prod-selection-daily', 'prod-barrel-moscatel']);
+  const [wishlist, setWishlist] = useState<string[]>(['so-ethiopia-sidamo-shentawene', 'so-colombia-pink-bourbon']);
 
   // Validate active session token against server on boot
   useEffect(() => {

@@ -33,24 +33,24 @@ export const CoffeeComparison: React.FC<CoffeeComparisonProps> = ({
 
   const presets = [
     {
-      title: 'Espresso Krachtmeting',
-      subtitle: 'Selection Espresso vs. Budget Espresso',
-      ids: ['selection-espresso', 'budget-espresso'],
+      title: 'Oost-Afrika Washed',
+      subtitle: 'Ethiopia Sidamo vs. Kenya AB Murue',
+      ids: ['so-ethiopia-sidamo-shentawene', 'so-kenya-murue-kavutiri'],
     },
     {
-      title: 'Single Origin Terroir',
-      subtitle: 'Ethiopia Gesha vs. Colombia Pink Bourbon',
-      ids: ['so-gesha-bench-maji', 'so-pink-bourbon', 'so-gesha'],
+      title: 'Exotisch & Gefermenteerd',
+      subtitle: 'Thailand Anaerobic vs. Colombia Pink Bourbon',
+      ids: ['so-thailand-khun-lao', 'so-colombia-pink-bourbon'],
     },
     {
-      title: 'Signatuur All-Rounders',
-      subtitle: 'Selection Daily vs. Premium Daily',
-      ids: ['selection-daily', 'premium-daily'],
+      title: 'Rijke & Volle Body',
+      subtitle: 'Uganda Zombo vs. Indonesië Frinsa',
+      ids: ['so-uganda-zombo-jukia', 'so-indonesia-frinsa'],
     },
     {
-      title: 'Vatgerijpt Eikenhout',
-      subtitle: 'PX Sherry vs. Buffalo Trace Bourbon',
-      ids: ['barrel-pedro-ximenez', 'barrel-buffalo-trace', 'casknolia-px', 'buffalo-trace-bourbon'],
+      title: 'Helderrond & Toegankelijk',
+      subtitle: 'Rwanda Muyongwe vs. Ethiopia Sidamo',
+      ids: ['so-rwanda-muyongwe', 'so-ethiopia-sidamo-shentawene'],
     },
   ];
 

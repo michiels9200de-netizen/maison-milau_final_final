@@ -2,6 +2,9 @@ import React, { createContext, useContext, useState, useEffect, useMemo } from '
 import { CartItem, PromotionCoupon } from '../types';
 import { useStock, AvailabilityInfo } from './StockContext';
 import { calculateSubscriptionMonthlyKg } from '../utils/cartAndRoastHelpers';
+import { SHOP_PRODUCTS } from '../data/shopData';
+
+const VALID_PRODUCT_IDS = new Set(SHOP_PRODUCTS.map((p) => p.id));
 
 interface CartContextType {
   items: CartItem[];
@@ -49,7 +52,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [items, setItems] = useState<CartItem[]>(() => {
     try {
       const saved = localStorage.getItem('maison_milau_cart');
-      return saved ? JSON.parse(saved) : [];
+      if (!saved) return [];
+      const parsed = JSON.parse(saved);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter((item: CartItem) => item && VALID_PRODUCT_IDS.has(item.productId));
     } catch {
       return [];
     }

@@ -33,7 +33,8 @@ export const CoffeeReviewModal: React.FC<CoffeeReviewModalProps> = ({
   initialMode = 'view',
   onReviewSubmitted,
 }) => {
-  const activeSelectedCoffee = propCoffeeName || defaultCoffeeName || CATALOG_ITEMS[0]?.name || 'Selection Daily';
+  const activeSelectedCoffee =
+    propCoffeeName || defaultCoffeeName || CATALOG_ITEMS[0]?.name || 'Rwanda Muyongwe – Gakenke (Fully Washed A+)';
   const [coffeeName, setCoffeeName] = useState(activeSelectedCoffee);
   const [activeTab, setActiveTab] = useState<'view' | 'write'>(initialMode);
   const [filterCoffee, setFilterCoffee] = useState<string>(activeSelectedCoffee);
@@ -56,7 +57,7 @@ export const CoffeeReviewModal: React.FC<CoffeeReviewModalProps> = ({
   // Sync prop changes
   useEffect(() => {
     if (propCoffeeName || defaultCoffeeName) {
-      const selected = propCoffeeName || defaultCoffeeName || 'Selection Daily';
+      const selected = propCoffeeName || defaultCoffeeName || CATALOG_ITEMS[0]?.name || 'Rwanda Muyongwe – Gakenke (Fully Washed A+)';
       setCoffeeName(selected);
       setFilterCoffee(selected);
     }

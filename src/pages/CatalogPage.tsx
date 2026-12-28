@@ -21,16 +21,7 @@ interface CatalogPageProps {
   searchParams?: URLSearchParams;
 }
 
-export const CATALOG_COLLECTIONS_ORDER = [
-  'Budget',
-  'Value',
-  'Selection',
-  'Premium',
-  'Prestige',
-  'Barrel Aged',
-  'Infused',
-  'Single Origin',
-] as const;
+export const CATALOG_COLLECTIONS_ORDER = ['Single Origin'] as const;
 
 export const CatalogPage: React.FC<CatalogPageProps> = ({ navigate, searchParams }) => {
   const { t } = useTranslation();
@@ -102,14 +93,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({ navigate, searchParams
   }, [searchParams]);
 
   const collections = [
-    { id: 'all', label: 'Alle Koffiesoorten' },
-    { id: 'Budget', label: 'Budget' },
-    { id: 'Value', label: 'Value' },
-    { id: 'Selection', label: 'Selection' },
-    { id: 'Premium', label: 'Premium' },
-    { id: 'Prestige', label: 'Prestige' },
-    { id: 'Barrel Aged', label: 'Barrel Aged' },
-    { id: 'Infused', label: 'Infused' },
+    { id: 'all', label: 'Alle Single Origins (7)' },
     { id: 'Single Origin', label: 'Single Origin' },
   ];
 

@@ -37,8 +37,8 @@ export const SITEMAP: RouteDefinition[] = [
   },
   {
     path: '/webshop',
-    title: 'Webshop · Artisanale Specialty Koffies & Toebehoren',
-    description: 'Snel en eenvoudig vers gebrande koffies, giftboxen en toebehoren bestellen.',
+    title: 'Webshop · Single Origin Specialty Koffies',
+    description: 'Ontdek onze 7 exclusieve Single Origin specialty koffies in 150g, 250g en 500g.',
     inNavigation: true,
     navLabel: 'Webshop',
   },
@@ -177,15 +177,7 @@ export interface SubCategory {
 }
 
 export const WEBSHOP_SUBCATEGORIES: SubCategory[] = [
-  { id: 'all', name: 'Alle Collecties & Producten', categoryFilter: 'all' },
-  { id: 'new_products', name: 'Nieuw · Te Ontdekken', categoryFilter: 'new_products' },
-  { id: 'single_origins', name: 'Single Origins', categoryFilter: 'single_origins' },
-  { id: 'blends', name: 'Maison Milau Speciality Blends', categoryFilter: 'blends' },
-  { id: 'barrel-aged', name: 'Barrel Aged Coffees', categoryFilter: 'barrel_aged' },
-  { id: 'infused', name: 'Infused Coffees', categoryFilter: 'infused' },
-  { id: 'giftboxes', name: 'Giftboxen & Proefpakketten', categoryFilter: 'giftboxes' },
-  { id: 'toebehoren', name: 'Koffie Toebehoren & merchandise', categoryFilter: 'merchandise' },
-  { id: 'promoties', name: 'Promoties', categoryFilter: 'promotions' },
+  { id: 'single_origins', name: 'Single Origin Collectie', categoryFilter: 'single_origins' },
 ];
 
 // Link Validation Rule: Validate every link before rendering!

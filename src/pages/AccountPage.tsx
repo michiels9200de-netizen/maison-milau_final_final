@@ -44,32 +44,29 @@ interface AccountPageProps {
   navigate: (path: string) => void;
 }
 
-// Artisan Coffee Catalog for Subscriptions with Base Pricing
+// Artisan Coffee Catalog — Exclusively 7 Single Origins
 const SUBSCRIPTION_COFFEE_CATALOG: Record<string, { collection: string; prices: Record<string, number> }> = {
-  'Selection Daily': { collection: 'Selection', prices: { '250g': 9.50, '500g': 17.95, '1kg': 34.95 } },
-  'Selection Espresso': { collection: 'Selection', prices: { '250g': 9.95, '500g': 18.95, '1kg': 36.95 } },
-  'Selection Lungo': { collection: 'Selection', prices: { '250g': 9.95, '500g': 18.95, '1kg': 36.95 } },
-  'Budget Espresso': { collection: 'Budget', prices: { '250g': 6.95, '500g': 12.95, '1kg': 24.95 } },
-  'Budget Omni': { collection: 'Budget', prices: { '250g': 6.50, '500g': 12.50, '1kg': 23.95 } },
-  'Value Espresso': { collection: 'Value', prices: { '250g': 7.95, '500g': 14.95, '1kg': 28.95 } },
-  'Value Filter': { collection: 'Value', prices: { '250g': 8.25, '500g': 15.50, '1kg': 29.95 } },
-  'Colombia Huila Pitalito': { collection: 'Premium', prices: { '250g': 11.95, '500g': 22.95, '1kg': 44.95 } },
-  'Ethiopia Yirgacheffe': { collection: 'Premium', prices: { '250g': 12.50, '500g': 23.95, '1kg': 46.95 } },
-  'Guatemala Antigua': { collection: 'Premium', prices: { '250g': 11.95, '500g': 22.95, '1kg': 44.95 } },
-  'Bourbon Barrel Aged': { collection: 'Barrel Aged', prices: { '250g': 18.95, '500g': 36.95, '1kg': 72.95 } },
-  'Rum Cask Finish': { collection: 'Barrel Aged', prices: { '250g': 17.95, '500g': 34.95, '1kg': 68.95 } },
-  'Sugarcane Decaf Colombia': { collection: 'Selection', prices: { '250g': 11.95, '500g': 22.95, '1kg': 44.95 } },
+  'Rwanda Muyongwe – Gakenke (Fully Washed A+)': { collection: 'Single Origins', prices: { '150g': 5.00, '250g': 8.00, '500g': 15.00 } },
+  'Ethiopia Washed Sidamo Shentawene G1': { collection: 'Single Origins', prices: { '150g': 5.00, '250g': 8.00, '500g': 15.00 } },
+  'Thailand – Beanspire – Khun Lao (Anaerobic Natural)': { collection: 'Single Origins', prices: { '150g': 5.00, '250g': 8.00, '500g': 15.00 } },
+  'Uganda Zombo – Jukia Microstation (72hr Fermented Natural)': { collection: 'Single Origins', prices: { '150g': 5.00, '250g': 8.00, '500g': 15.00 } },
+  'Indonesië – Frinsa Collective': { collection: 'Single Origins', prices: { '150g': 5.00, '250g': 8.00, '500g': 15.00 } },
+  'Kenya AB Murue Kavutiri': { collection: 'Single Origins', prices: { '150g': 5.00, '250g': 8.00, '500g': 15.00 } },
+  'Colombia Pink Bourbon Natural – Pachamama Rituals': { collection: 'Single Origins', prices: { '150g': 5.00, '250g': 8.00, '500g': 15.00 } },
 };
 
 function calculateSubscriptionBreakdown(productName: string, weight: string, frequency: string = '4_weken') {
-  const catalogEntry = SUBSCRIPTION_COFFEE_CATALOG[productName] || SUBSCRIPTION_COFFEE_CATALOG['Selection Daily'];
-  const basePrice = catalogEntry.prices[weight] || catalogEntry.prices['250g'] || 9.50;
+  const catalogEntry =
+    SUBSCRIPTION_COFFEE_CATALOG[productName] ||
+    SUBSCRIPTION_COFFEE_CATALOG['Rwanda Muyongwe – Gakenke (Fully Washed A+)'];
+  const basePrice = catalogEntry.prices[weight] || catalogEntry.prices['250g'] || 8.00;
   const discountPercent = 10;
   const discountedPrice = Math.round(basePrice * (1 - discountPercent / 100) * 100) / 100;
-  
+
   let kgPerUnit = 0.25;
-  if (weight.includes('1kg') || weight.includes('1 kg')) kgPerUnit = 1.0;
+  if (weight.includes('150g') || weight.includes('150 g')) kgPerUnit = 0.15;
   else if (weight.includes('500g') || weight.includes('500 g')) kgPerUnit = 0.5;
+  else if (weight.includes('1kg') || weight.includes('1 kg')) kgPerUnit = 1.0;
   else if (weight.includes('2kg') || weight.includes('2 kg')) kgPerUnit = 2.0;
   const deliveriesPerMonth = frequency === '2_weken' ? 2 : frequency === '3_weken' ? 1.3333 : 1;
   const monthlyKg = kgPerUnit * deliveriesPerMonth;
@@ -1629,10 +1626,10 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
               </div>
 
               <button
-                onClick={() => navigate('/webshop?category=subscriptions')}
+                onClick={() => navigate('/webshop')}
                 className="bg-amber-900 hover:bg-amber-800 text-white px-4 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider transition-colors shadow-xs"
               >
-                + Nieuw Abonnement
+                + Naar Single Origins
               </button>
             </div>
 
@@ -1657,10 +1654,10 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
                 <p>Geniet elke 2, 4 of 6 weken van vers gebrande bonen met 10% vaste korting.</p>
                 <button
                   type="button"
-                  onClick={() => navigate('/webshop?category=subscriptions')}
+                  onClick={() => navigate('/webshop')}
                   className="px-5 py-2.5 rounded-xl bg-amber-900 hover:bg-amber-800 text-white font-semibold text-xs transition-colors shadow-xs inline-block"
                 >
-                  Kies uw Koffie-Abonnement
+                  Bekijk Single Origins
                 </button>
               </div>
             ) : (

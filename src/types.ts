@@ -117,6 +117,12 @@ export interface Product {
   origins?: CoffeeOrigin[];
   characterProfile?: CharacterProfile;
   scaScore?: string;
+  originRegion?: string;
+  processingMethod?: string;
+  tastingNotes?: string[];
+  description?: string;
+  cuppingScore?: string;
+  variety?: string;
 }
 
 export interface CartItem {

@@ -294,77 +294,15 @@ export function invalidateInventoryCache(cacheKey?: string): void {
   }
 }
 
-// Default initial catalog inventory presets for all Maison Milau products
-// ZERO quantities until entered explicitly by an administrator
+// Exclusively the 7 Single Origin products seeded as available (15kg each)
 export const ALL_SHOP_PRODUCTS_PRESETS: Record<string, { stockKg: number; reservedKg?: number; subAllocatedKg?: number; manualStatus?: ManualStatusOverride; isConfigured?: boolean }> = {
-  // Blends
-  'prod-budget-espresso': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-budget-omni': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-budget-filter': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-budget-capsules-placeholder': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, manualStatus: 'out_of_stock', isConfigured: false },
-
-  'prod-value-espresso': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-value-omni': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-value-filter': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-value-capsules-placeholder': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, manualStatus: 'out_of_stock', isConfigured: false },
-
-  'prod-selection-daily': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-selection-espresso': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-selection-filter': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-selection-capsules-placeholder': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, manualStatus: 'out_of_stock', isConfigured: false },
-
-  'prod-premium-daily': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-premium-espresso': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-premium-filter': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-premium-capsules-placeholder': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, manualStatus: 'out_of_stock', isConfigured: false },
-
-  'prod-prestige-daily': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-prestige-espresso': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-prestige-filter': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-prestige-capsules-placeholder': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, manualStatus: 'out_of_stock', isConfigured: false },
-  'prod-nespresso-capsules-placeholder': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, manualStatus: 'out_of_stock', isConfigured: false },
-
-  // Barrel Aged
-  'prod-barrel-moscatel': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-barrel-px': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-barrel-bourbon': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-barrel-whisky': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-barrel-rum': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-barrel-cognac': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-
-  // Infused
-  'prod-infused-vanilla': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-infused-cinnamon': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-infused-almond': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-infused-hazelnut': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-
-  // Single Origins (with cross-compatibility aliases)
-  'prod-so-gesha': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-origin-ethiopia': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-origin-geisha': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-so-pink-bourbon': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-origin-colombia': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-origin-brazil': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-origin-guatemala': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-origin-kenya': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-origin-indonesia': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-
-  // Giftboxes
-  'prod-gift-duo': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-gift-trio': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-gift-quattro': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-
-  // Merchandise & Accessories
-  'prod-acc-mok': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-acc-cups': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-acc-coldbrew': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-acc-recycled': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-acc-tshirt': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-
-  // Subscriptions
-  'prod-sub-flexibel': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-sub-cotm': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
-  'prod-sub-cadeau': { stockKg: 0, reservedKg: 0, subAllocatedKg: 0, isConfigured: false },
+  'so-rwanda-muyongwe': { stockKg: 15, reservedKg: 0, subAllocatedKg: 0, manualStatus: 'available', isConfigured: true },
+  'so-ethiopia-sidamo-shentawene': { stockKg: 15, reservedKg: 0, subAllocatedKg: 0, manualStatus: 'available', isConfigured: true },
+  'so-thailand-khun-lao': { stockKg: 15, reservedKg: 0, subAllocatedKg: 0, manualStatus: 'available', isConfigured: true },
+  'so-uganda-zombo-jukia': { stockKg: 15, reservedKg: 0, subAllocatedKg: 0, manualStatus: 'available', isConfigured: true },
+  'so-indonesia-frinsa': { stockKg: 15, reservedKg: 0, subAllocatedKg: 0, manualStatus: 'available', isConfigured: true },
+  'so-kenya-murue-kavutiri': { stockKg: 15, reservedKg: 0, subAllocatedKg: 0, manualStatus: 'available', isConfigured: true },
+  'so-colombia-pink-bourbon': { stockKg: 15, reservedKg: 0, subAllocatedKg: 0, manualStatus: 'available', isConfigured: true },
 };
 
 // Initial Green Coffee inventory presets - all set to 0 kg & Niet geconfigureerd until entered
@@ -617,24 +555,33 @@ class InventoryStore {
 
   private populateInitialCatalogPresets() {
     const now = new Date().toISOString();
+    // Strip obsolete product IDs outside the 7 Single Origins
+    Object.keys(this.productsCache).forEach((pid) => {
+      if (!ALL_SHOP_PRODUCTS_PRESETS[pid]) {
+        delete this.productsCache[pid];
+      }
+    });
     Object.entries(ALL_SHOP_PRODUCTS_PRESETS).forEach(([pid, preset]) => {
       if (!this.productsCache[pid]) {
-        const isConfigured = false;
-        const available = 0;
-        const manualStatus = preset.manualStatus;
+        const rawStock = preset.stockKg ?? 15;
+        const resKg = preset.reservedKg ?? 0;
+        const subKg = preset.subAllocatedKg ?? 0;
+        const available = Math.max(0, rawStock - resKg - subKg);
+        const isConfigured = preset.isConfigured ?? true;
+        const manualStatus = preset.manualStatus ?? 'available';
         const effectiveStatus = this.computeEffectiveStatus(pid, available, manualStatus, isConfigured);
 
         this.productsCache[pid] = {
           productId: pid,
-          stockKg: 0,
-          rawStockKg: 0,
-          reservedKg: 0,
-          subscriptionAllocatedKg: 0,
-          availableKg: 0,
+          stockKg: available,
+          rawStockKg: rawStock,
+          reservedKg: resKg,
+          subscriptionAllocatedKg: subKg,
+          availableKg: available,
           manualStatus,
           effectiveStatus,
-          isConfigured: false,
-          inStock: false,
+          isConfigured,
+          inStock: effectiveStatus === 'available' || effectiveStatus === 'freshly_roasted',
           lastUpdated: now,
         };
       }
@@ -682,6 +629,7 @@ class InventoryStore {
       } catch (cacheErr) {
         console.error('[INVENTORY_STORE] Cache initialization error:', cacheErr);
       }
+      this.populateInitialCatalogPresets();
       return;
     }
 
@@ -782,6 +730,7 @@ class InventoryStore {
           const isConfigured = row.is_configured === true || rawStock > 0 || (!!manual && manual !== 'auto');
           const effectiveStatus = this.computeEffectiveStatus(pid, availKg, manual, isConfigured);
 
+          if (!ALL_SHOP_PRODUCTS_PRESETS[pid]) continue;
           this.productsCache[pid] = {
             productId: pid,
             stockKg: availKg,
@@ -797,6 +746,7 @@ class InventoryStore {
           };
         }
       }
+      this.populateInitialCatalogPresets();
 
       // Load green coffee from PostgreSQL
       const greenRes = await this.pgPool.query(`
@@ -864,6 +814,7 @@ class InventoryStore {
       if (invRes.rows.length > 0) {
         for (const row of invRes.rows) {
           const pid = row.product_id;
+          if (!ALL_SHOP_PRODUCTS_PRESETS[pid]) continue;
           const rawStock = Number(row.stock_kg || 0);
           const resKg = Number(row.reserved_kg || 0);
           const subKg = Number(row.subscription_allocated_kg || 0);
@@ -988,10 +939,14 @@ class InventoryStore {
       const cached = await getCachedInventory<FullRoasteryData>('full_roastery_data');
       if (cached && cached.products && Object.keys(cached.products).length > 0) {
         this.productsCache = cached.products;
+        this.populateInitialCatalogPresets();
         if (cached.greenCoffee) this.greenCoffeeCache = cached.greenCoffee;
         if (cached.blendRecipes) this.blendRecipesCache = cached.blendRecipes;
         if (cached.roastBatches) this.roastBatchesCache = cached.roastBatches;
-        return cached;
+        return {
+          ...cached,
+          products: this.productsCache,
+        };
       }
     } catch (cacheErr) {
       console.error('[INVENTORY_STORE] Cache retrieval error in getFullRoasteryData:', cacheErr);
@@ -1363,58 +1318,23 @@ class InventoryStore {
       };
     }
 
-    const aliasMap: Record<string, string[]> = {
-      'prod-so-gesha': ['prod-origin-ethiopia', 'prod-origin-geisha'],
-      'prod-origin-ethiopia': ['prod-so-gesha', 'prod-origin-geisha'],
-      'prod-origin-geisha': ['prod-so-gesha', 'prod-origin-ethiopia'],
-      'prod-so-pink-bourbon': ['prod-origin-colombia'],
-      'prod-origin-colombia': ['prod-so-pink-bourbon'],
-    };
-
     // 1. Direct match by productId
     let matchedId = Object.keys(this.productsCache).find((pid) => pid === cleanInput);
 
-    // 2. Alias match
-    if (!matchedId) {
-      matchedId = Object.keys(this.productsCache).find((pid) => {
-        const aliases = aliasMap[cleanInput] || [];
-        return aliases.includes(pid);
-      });
-    }
-
-    // 3. Name or partial match
+    // 2. Name or partial match across the 7 Single Origins
     if (!matchedId) {
       const lower = cleanInput.toLowerCase();
       matchedId = Object.keys(this.productsCache).find((pid) => {
         const item = this.productsCache[pid];
         if (pid.toLowerCase() === lower) return true;
         if (item.name && item.name.toLowerCase() === lower) return true;
-        if (lower.includes('budget') && pid.includes('budget-espresso')) return true;
-        if (lower.includes('value') && pid.includes('value-espresso')) return true;
-        if (lower.includes('selection') && pid.includes('selection-daily')) return true;
-        if (lower.includes('premium') && pid.includes('premium-espresso')) return true;
-        if (lower.includes('prestige') && pid.includes('prestige-espresso')) return true;
-        if (lower.includes('ethiopia') || lower.includes('geisha') || lower.includes('gesha')) {
-          if (pid.includes('origin-ethiopia') || pid.includes('origin-geisha') || pid.includes('so-gesha')) return true;
-        }
-        if (lower.includes('pink bourbon') || lower.includes('colombia')) {
-          if (pid.includes('so-pink-bourbon') || pid.includes('origin-colombia')) return true;
-        }
-        if (lower.includes('brazil') && pid.includes('origin-brazil')) return true;
-        if (lower.includes('guatemala') && pid.includes('origin-guatemala')) return true;
-        if (lower.includes('kenya') && pid.includes('origin-kenya')) return true;
-        if (lower.includes('indonesia') && pid.includes('origin-indonesia')) return true;
-        if (lower.includes('moscatel') && pid.includes('barrel-moscatel')) return true;
-        if (lower.includes('bourbon') && pid.includes('barrel-bourbon')) return true;
-        if (lower.includes('rum') && pid.includes('barrel-rum')) return true;
-        if (lower.includes('whisky') && pid.includes('barrel-whisky')) return true;
-        if (lower.includes('cognac') && pid.includes('barrel-cognac')) return true;
-        if (lower.includes('px') && pid.includes('barrel-px')) return true;
-        if (lower.includes('vanilla') && pid.includes('infused-vanilla')) return true;
-        if (lower.includes('cinnamon') && pid.includes('infused-cinnamon')) return true;
-        if (lower.includes('almond') && pid.includes('infused-almond')) return true;
-        if (lower.includes('hazelnut') && pid.includes('infused-hazelnut')) return true;
-        if (lower.includes('capsule') && pid.includes('capsule')) return true;
+        if (lower.includes('rwanda') && pid === 'so-rwanda-muyongwe') return true;
+        if ((lower.includes('ethiopia') || lower.includes('ethiopië') || lower.includes('sidamo')) && pid === 'so-ethiopia-sidamo-shentawene') return true;
+        if ((lower.includes('thailand') || lower.includes('khun lao') || lower.includes('beanspire')) && pid === 'so-thailand-khun-lao') return true;
+        if ((lower.includes('uganda') || lower.includes('oeganda') || lower.includes('zombo') || lower.includes('jukia')) && pid === 'so-uganda-zombo-jukia') return true;
+        if ((lower.includes('indonesia') || lower.includes('indonesië') || lower.includes('frinsa')) && pid === 'so-indonesia-frinsa') return true;
+        if ((lower.includes('kenya') || lower.includes('kenia') || lower.includes('murue') || lower.includes('kavutiri')) && pid === 'so-kenya-murue-kavutiri') return true;
+        if ((lower.includes('colombia') || lower.includes('pink bourbon') || lower.includes('pachamama')) && pid === 'so-colombia-pink-bourbon') return true;
         return false;
       });
     }
@@ -1526,9 +1446,10 @@ class InventoryStore {
   public async reserveStockForSubscription(productNameOrId: string, weightString: string): Promise<void> {
     await this.ensureSchemaAndSeed();
 
-    const weightLower = (weightString || '1kg').toLowerCase();
-    let kgToReserve = 1.0;
-    if (weightLower.includes('250g')) kgToReserve = 0.25;
+    const weightLower = (weightString || '250g').toLowerCase();
+    let kgToReserve = 0.25;
+    if (weightLower.includes('150g')) kgToReserve = 0.15;
+    else if (weightLower.includes('250g')) kgToReserve = 0.25;
     else if (weightLower.includes('500g')) kgToReserve = 0.5;
     else if (weightLower.includes('1kg')) kgToReserve = 1.0;
 
@@ -1536,11 +1457,13 @@ class InventoryStore {
     const matchId = Object.keys(this.productsCache).find((pid) => {
       if (pid === productNameOrId) return true;
       const lower = productNameOrId.toLowerCase();
-      if (lower.includes('budget') && pid.includes('budget-espresso')) return true;
-      if (lower.includes('value') && pid.includes('value-espresso')) return true;
-      if (lower.includes('selection') && pid.includes('selection-daily')) return true;
-      if (lower.includes('premium') && pid.includes('premium-espresso')) return true;
-      if (lower.includes('prestige') && pid.includes('prestige-espresso')) return true;
+      if (lower.includes('rwanda') && pid === 'so-rwanda-muyongwe') return true;
+      if ((lower.includes('ethiopia') || lower.includes('ethiopië')) && pid === 'so-ethiopia-sidamo-shentawene') return true;
+      if (lower.includes('thailand') && pid === 'so-thailand-khun-lao') return true;
+      if ((lower.includes('uganda') || lower.includes('oeganda')) && pid === 'so-uganda-zombo-jukia') return true;
+      if ((lower.includes('indonesia') || lower.includes('indonesië')) && pid === 'so-indonesia-frinsa') return true;
+      if ((lower.includes('kenya') || lower.includes('kenia')) && pid === 'so-kenya-murue-kavutiri') return true;
+      if (lower.includes('colombia') && pid === 'so-colombia-pink-bourbon') return true;
       return false;
     });
 
@@ -1567,14 +1490,6 @@ class InventoryStore {
   }>): Promise<void> {
     await this.ensureSchemaAndSeed();
 
-    const aliasMap: Record<string, string[]> = {
-      'prod-so-gesha': ['prod-origin-ethiopia', 'prod-origin-geisha'],
-      'prod-origin-ethiopia': ['prod-so-gesha', 'prod-origin-geisha'],
-      'prod-origin-geisha': ['prod-so-gesha', 'prod-origin-ethiopia'],
-      'prod-so-pink-bourbon': ['prod-origin-colombia'],
-      'prod-origin-colombia': ['prod-so-pink-bourbon'],
-    };
-
     for (const item of items) {
       const pid = item.productId;
       if (!pid) continue;
@@ -1583,23 +1498,20 @@ class InventoryStore {
       let kgDeduction = 0;
 
       const weight = (item.variantWeight || '').toLowerCase().trim();
-      if (weight.includes('250g')) {
+      if (weight.includes('150g')) {
+        kgDeduction = 0.15 * qty;
+      } else if (weight.includes('250g')) {
         kgDeduction = 0.25 * qty;
       } else if (weight.includes('500g')) {
         kgDeduction = 0.5 * qty;
       } else if (weight.includes('1kg')) {
         kgDeduction = 1.0 * qty;
-      } else if (weight.includes('box')) {
-        if (weight.includes('2x') || pid.includes('duo')) kgDeduction = 0.5 * qty;
-        else if (weight.includes('3x') || pid.includes('trio')) kgDeduction = 0.75 * qty;
-        else if (weight.includes('4x') || pid.includes('quattro')) kgDeduction = 1.0 * qty;
-        else kgDeduction = 0.5 * qty;
       } else {
-        kgDeduction = 1.0 * qty;
+        kgDeduction = 0.25 * qty;
       }
 
       const isSub = Boolean(item.isSubscription || item.purchaseType === 'abonnement');
-      const allTargetPids = [pid, ...(aliasMap[pid] || [])];
+      const allTargetPids = [pid];
 
       for (const targetId of allTargetPids) {
         if (this.productsCache[targetId]) {

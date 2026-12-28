@@ -99,7 +99,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                 </div>
                 <p className="text-stone-700 font-medium text-sm">Uw winkelmand is leeg</p>
                 <p className="text-xs text-stone-400 mt-0.5 mb-4">
-                  Ontdek onze vers gebrande blends, single origins of barrel aged batches.
+                  Ontdek onze 7 zorgvuldig geselecteerde Single Origin specialty koffies.
                 </p>
                 <button
                   id="btn-drawer-empty-continue-shopping"

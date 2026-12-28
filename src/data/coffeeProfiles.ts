@@ -7,308 +7,88 @@ export interface CoffeeMeta {
 }
 
 export const COFFEE_METADATA: Record<string, CoffeeMeta> = {
-  // --- Budget ---
-  'budget-espresso': {
+  'so-rwanda-muyongwe': {
     origins: [
-      { country: 'Uganda', flag: '🇺🇬' },
-      { country: 'Colombia', flag: '🇨🇴' },
+      { country: 'Rwanda', flag: '🇷🇼', region: 'Gakenke district (Muyongwe washing station)' },
     ],
     characterProfile: {
-      description: 'Sterk, chocoladeachtig met een lage aciditeit.',
-      body: 5,
-      acidity: 1,
-      sweetness: 2,
-    },
-    scaScore: '80-82',
-  },
-  'budget-omni': {
-    origins: [
-      { country: 'Uganda', flag: '🇺🇬' },
-      { country: 'Brazilië', flag: '🇧🇷' },
-    ],
-    characterProfile: {
-      description: 'Rond en nootachtig met veel body voor volautomatische machines.',
-      body: 4,
-      acidity: 1,
-      sweetness: 2,
-    },
-    scaScore: '80-81',
-  },
-  'budget-filter': {
-    origins: [
-      { country: 'Uganda', flag: '🇺🇬' },
-      { country: 'Brazilië', flag: '🇧🇷' },
-    ],
-    characterProfile: {
-      description: 'Toegankelijk en zacht met melkchocolade en geroosterde walnoot.',
-      body: 4,
-      acidity: 2,
-      sweetness: 2,
-    },
-    scaScore: '80-82',
-  },
-
-  // --- Value ---
-  'value-espresso': {
-    origins: [
-      { country: 'Colombia', flag: '🇨🇴' },
-      { country: 'Brazilië', flag: '🇧🇷' },
-      { country: 'Uganda', flag: '🇺🇬' },
-    ],
-    characterProfile: {
-      description: 'Karaktervol en romig met karamel, hazelnoot en pure cacao.',
-      body: 4,
-      acidity: 2,
-      sweetness: 3,
-    },
-    scaScore: '83-84',
-  },
-  'value-omni': {
-    origins: [
-      { country: 'Brazilië', flag: '🇧🇷' },
-      { country: 'Colombia', flag: '🇨🇴' },
-      { country: 'Uganda', flag: '🇺🇬' },
-    ],
-    characterProfile: {
-      description: 'De ideale brug naar specialty met zoete toffee en amandelaccenten.',
-      body: 4,
-      acidity: 2,
-      sweetness: 3,
-    },
-    scaScore: '84+',
-  },
-  'value-filter': {
-    origins: [
-      { country: 'Colombia', flag: '🇨🇴' },
-      { country: 'Brazilië', flag: '🇧🇷' },
-      { country: 'Costa Rica', flag: '🇨🇷' },
-    ],
-    characterProfile: {
-      description: 'Fris en harmonieus met zoete bloemenhoning en subtiele citrus.',
+      description: 'Verfijnd en helder met rode bes, sinaasappelzest, zwarte thee en een honingzoete afdronk.',
       body: 3,
-      acidity: 3,
-      sweetness: 4,
-    },
-    scaScore: '84+',
-  },
-
-  // --- Selection ---
-  'selection-daily': {
-    origins: [
-      { country: 'Brazilië', flag: '🇧🇷' },
-      { country: 'Ethiopië', flag: '🇪🇹' },
-      { country: 'Costa Rica', flag: '🇨🇷' },
-    ],
-    characterProfile: {
-      description: 'Harmonieus en veelzijdig. Melkchocolade met florale bergamottoetsen.',
-      body: 3,
-      acidity: 3,
-      sweetness: 4,
-    },
-    scaScore: '85',
-  },
-  'selection-espresso': {
-    origins: [
-      { country: 'Brazilië', flag: '🇧🇷' },
-      { country: 'India', flag: '🇮🇳' },
-      { country: 'Uganda', flag: '🇺🇬' },
-    ],
-    characterProfile: {
-      description: 'Klassieke espresso met stabiele crema, pure chocolade en specerijen.',
-      body: 5,
-      acidity: 1,
-      sweetness: 3,
-    },
-    scaScore: '84-85',
-  },
-  'selection-filter': {
-    origins: [
-      { country: 'Ethiopië', flag: '🇪🇹' },
-      { country: 'Peru', flag: '🇵🇪' },
-      { country: 'Brazilië', flag: '🇧🇷' },
-    ],
-    characterProfile: {
-      description: 'Verfijnd en clean met frisse citrus, pruim en zachte amandelzoetheid.',
-      body: 2,
       acidity: 4,
       sweetness: 4,
     },
-    scaScore: '85+',
+    scaScore: '86,5 – 87,5 (SCA)',
   },
-
-  // --- Premium ---
-  'premium-daily': {
+  'so-ethiopia-sidamo-shentawene': {
     origins: [
-      { country: 'Brazilië', flag: '🇧🇷' },
-      { country: 'Ethiopië', flag: '🇪🇹' },
-      { country: 'Kenia', flag: '🇰🇪' },
+      { country: 'Ethiopië', flag: '🇪🇹', region: 'Sidamo (Shentawene, Bensa)' },
     ],
     characterProfile: {
-      description: 'Cacao nibs, melkchocolade, rijpe abrikoos en zwarte bes.',
-      body: 3,
-      acidity: 3,
-      sweetness: 5,
-    },
-    scaScore: '86',
-  },
-  'premium-espresso': {
-    origins: [
-      { country: 'Honduras', flag: '🇭🇳' },
-      { country: 'Brazilië', flag: '🇧🇷' },
-      { country: 'Colombia', flag: '🇨🇴' },
-    ],
-    characterProfile: {
-      description: 'Kers, pruim, kokos, hazelnoot, honing en vanille.',
-      body: 4,
-      acidity: 3,
-      sweetness: 5,
-    },
-    scaScore: '87',
-  },
-  'premium-filter': {
-    origins: [
-      { country: 'Ethiopië', flag: '🇪🇹' },
-      { country: 'Kenia', flag: '🇰🇪' },
-      { country: 'Indonesië', flag: '🇮🇩' },
-    ],
-    characterProfile: {
-      description: 'Groene appel, grapefruit, groene thee, witte druif en sencha.',
+      description: 'Floraal en thee-achtig met jasmijn, bergamot, rijpe perzik en witte druif.',
       body: 2,
       acidity: 5,
       sweetness: 4,
     },
-    scaScore: '87',
+    scaScore: '87,5 – 88,5 (SCA)',
   },
-
-  // --- Prestige ---
-  'prestige-daily': {
+  'so-thailand-khun-lao': {
     origins: [
-      { country: 'Indonesië', flag: '🇮🇩' },
-      { country: 'Ethiopië', flag: '🇪🇹' },
-      { country: 'Colombia', flag: '🇨🇴' },
+      { country: 'Thailand', flag: '🇹🇭', region: 'Chiang Rai (Khun Lao / Beanspire)' },
     ],
     characterProfile: {
-      description: 'Bloesem, lemongrass, delicate bloemen en warme specerijen.',
+      description: 'Avontuurlijk en exotisch met jammy aardbei, mango, rum en melkchocolade.',
+      body: 4,
+      acidity: 3,
+      sweetness: 5,
+    },
+    scaScore: '86,5 – 88,0 (SCA)',
+  },
+  'so-uganda-zombo-jukia': {
+    origins: [
+      { country: 'Oeganda', flag: '🇺🇬', region: 'Zombo district (Jukia microstation)' },
+    ],
+    characterProfile: {
+      description: 'Vol en stroperig met donkere kers, pruim, cacaonibs en rode wijn.',
+      body: 5,
+      acidity: 3,
+      sweetness: 4,
+    },
+    scaScore: '86,0 – 87,0 (SCA)',
+  },
+  'so-indonesia-frinsa': {
+    origins: [
+      { country: 'Indonesië', flag: '🇮🇩', region: 'West-Java (Frinsa Collective)' },
+    ],
+    characterProfile: {
+      description: 'Vol en romig met kruidnagel, donkere chocolade, bruine suiker en gedroogde vijg.',
+      body: 5,
+      acidity: 2,
+      sweetness: 4,
+    },
+    scaScore: '85,5 – 86,5 (SCA)',
+  },
+  'so-kenya-murue-kavutiri': {
+    origins: [
+      { country: 'Kenia', flag: '🇰🇪', region: 'Embu County (Kavutiri / Murue factory)' },
+    ],
+    characterProfile: {
+      description: 'Sprankelend en intens met zwarte bes (cassis), grapefruit, rabarber en rietsuiker.',
+      body: 3,
+      acidity: 5,
+      sweetness: 4,
+    },
+    scaScore: '87,0 – 88,0 (SCA)',
+  },
+  'so-colombia-pink-bourbon': {
+    origins: [
+      { country: 'Colombia', flag: '🇨🇴', region: 'Pachamama Rituals' },
+    ],
+    characterProfile: {
+      description: 'Zijdezacht en tropisch met passievrucht, framboos, rozenbottel en romige karamel.',
       body: 3,
       acidity: 4,
       sweetness: 5,
     },
-    scaScore: '88',
-  },
-  'prestige-espresso': {
-    origins: [
-      { country: 'Indonesië', flag: '🇮🇩' },
-      { country: 'Ethiopië', flag: '🇪🇹' },
-      { country: 'Costa Rica', flag: '🇨🇷' },
-    ],
-    characterProfile: {
-      description: 'Exotisch met cacao, rode druif en diepe wijnachtige zoetheid.',
-      body: 4,
-      acidity: 4,
-      sweetness: 5,
-    },
-    scaScore: '88',
-  },
-  'prestige-filter': {
-    origins: [
-      { country: 'Ethiopië', flag: '🇪🇹' },
-      { country: 'Kenia', flag: '🇰🇪' },
-    ],
-    characterProfile: {
-      description: 'Gesha-karakter met jasmijn, bergamot, witte perzik en watermeloen.',
-      body: 2,
-      acidity: 5,
-      sweetness: 5,
-    },
-    scaScore: '89+',
-  },
-
-  // --- Barrel Aged ---
-  'casknolia-moscatel-barrel': {
-    origins: [{ country: 'Honduras', flag: '🇭🇳' }],
-    characterProfile: {
-      description: 'Gerijpt in Moscatel eik. Muskaatdruif, rozijnen en florale zoetheid.',
-      body: 4,
-      acidity: 2,
-      sweetness: 5,
-    },
-    scaScore: '87+',
-  },
-  'casknolia-pedro-ximenez-cask': {
-    origins: [{ country: 'Honduras', flag: '🇭🇳' }],
-    characterProfile: {
-      description: 'Gerijpt in PX sherryvaten. Vijgen, dadels en donkere chocolade.',
-      body: 5,
-      acidity: 1,
-      sweetness: 5,
-    },
-    scaScore: '88',
-  },
-  'buffalo-trace-bourbon-barrel': {
-    origins: [{ country: 'Brazilië', flag: '🇧🇷' }],
-    characterProfile: {
-      description: 'Gerijpt in Bourbon vaten. Rijke vanille, eikenhout, toffee en karamel.',
-      body: 5,
-      acidity: 1,
-      sweetness: 4,
-    },
-    scaScore: '87+',
-  },
-
-  // --- Infused ---
-  'milau-vanilla': {
-    origins: [{ country: 'Brazilië', flag: '🇧🇷' }],
-    characterProfile: {
-      description: 'Natuurlijke Bourbon-vanille, fluweelzachte room en zoete karamel.',
-      body: 4,
-      acidity: 1,
-      sweetness: 5,
-    },
-    scaScore: 'Infused',
-  },
-  'milau-cinnamon': {
-    origins: [
-      { country: 'Brazilië', flag: '🇧🇷' },
-      { country: 'Colombia', flag: '🇨🇴' },
-    ],
-    characterProfile: {
-      description: 'Warme kaneel, speculaaskruiden en bruine suiker met specialty arabica.',
-      body: 4,
-      acidity: 2,
-      sweetness: 4,
-    },
-    scaScore: 'Infused',
-  },
-  'milau-almond': {
-    origins: [{ country: 'Brazilië', flag: '🇧🇷' }],
-    characterProfile: {
-      description: 'Geroosterde amandel, marsepein en praliné met romige chocoladebody.',
-      body: 4,
-      acidity: 1,
-      sweetness: 4,
-    },
-    scaScore: 'Infused',
-  },
-
-  // --- Single Origins ---
-  'colombia-ambrosia-pink-bourbon': {
-    origins: [{ country: 'Colombia', flag: '🇨🇴' }],
-    characterProfile: {
-      description: 'Zeldzame Pink Bourbon met rode bessen, honing en citroen.',
-      body: 3,
-      acidity: 4,
-      sweetness: 5,
-    },
-    scaScore: '87',
-  },
-  'ethiopia-gesha-bench-maji': {
-    origins: [{ country: 'Ethiopië', flag: '🇪🇹' }],
-    characterProfile: {
-      description: 'Exclusieve heirloom Gesha met uitzonderlijke florale klasse.',
-      body: 2,
-      acidity: 5,
-      sweetness: 5,
-    },
-    scaScore: '88+',
+    scaScore: '88,0 – 89,0 (SCA)',
   },
 };

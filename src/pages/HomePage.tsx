@@ -345,7 +345,7 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
                     Klaar om het verschil van ambachtelijke branding te proeven?
                   </h3>
                   <p className="text-xs sm:text-sm text-stone-300 mt-1.5 leading-relaxed">
-                    Kies uw gewenste vertrekpunt: ontdek uw persoonlijke smaakmatch, verken onze artisanale blends, bekijk zakelijke oplossingen of ontmoet ons atelier.
+                    Kies uw gewenste vertrekpunt: ontdek onze 7 Single Origin koffies, bekijk zakelijke oplossingen, vraag barista-catering aan of ontmoet ons atelier.
                   </p>
                 </div>
 
@@ -360,7 +360,7 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
                   >
                     <ShoppingBag className="w-5 h-5 text-amber-200 mb-1.5 group-hover:scale-110 transition-transform" />
                     <span className="text-xs font-bold leading-tight">Webshop</span>
-                    <span className="text-[10px] text-amber-200 mt-0.5">Blends & Bonen</span>
+                    <span className="text-[10px] text-amber-200 mt-0.5">Single Origins</span>
                   </button>
 
                   {/* Kantoor & Horeca */}

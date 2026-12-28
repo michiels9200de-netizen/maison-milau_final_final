@@ -5,19 +5,13 @@ import {
   ShoppingBag,
   User,
   ChevronDown,
-  Coffee,
   ChevronRight,
-  ShieldCheck,
-  Sparkles,
-  Compass,
-  Award,
-  Crown,
   LogOut,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import { WEBSHOP_SUBCATEGORIES, isValidRoute } from '../data/sitemap';
+import { isValidRoute } from '../data/sitemap';
 import { CONFIG } from '../config';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
@@ -29,14 +23,12 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({ currentPath, navigate }) => {
   const { t } = useTranslation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isWebshopSubmenuOpen, setIsWebshopSubmenuOpen] = useState(false);
-  const [isBlendsSubmenuOpen, setIsBlendsSubmenuOpen] = useState(false);
-  const [desktopDropdown, setDesktopDropdown] = useState<'webshop' | 'account' | null>(null);
+  const [desktopDropdown, setDesktopDropdown] = useState<'account' | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { itemCount, setIsCartOpen } = useCart();
   const { user, accountType, switchAccountType, logout } = useAuth();
 
-  const openDropdown = (menu: 'webshop' | 'account') => {
+  const openDropdown = (menu: 'account') => {
     if (closeTimerRef.current) {
       clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
@@ -76,15 +68,6 @@ export const Header: React.FC<HeaderProps> = ({ currentPath, navigate }) => {
     };
   }, []);
 
-  const blendCategories = [
-    { id: 'all', name: t('nav.all_blends', 'Alle Blends'), icon: Coffee },
-    { id: 'budget', name: t('nav.budget', 'Budget'), icon: Sparkles },
-    { id: 'value', name: t('nav.value', 'Value'), icon: ShieldCheck },
-    { id: 'selection', name: t('nav.selection', 'Selection'), icon: Compass },
-    { id: 'premium', name: t('nav.premium', 'Premium'), icon: Award },
-    { id: 'prestige', name: t('nav.prestige', 'Prestige'), icon: Crown },
-  ];
-
   const handleNavClick = (path: string) => {
     if (!isValidRoute(path)) {
       console.error(`Invalid route prevented: ${path}`);
@@ -92,8 +75,6 @@ export const Header: React.FC<HeaderProps> = ({ currentPath, navigate }) => {
     }
     navigate(path);
     setIsMenuOpen(false);
-    setIsWebshopSubmenuOpen(false);
-    setIsBlendsSubmenuOpen(false);
     setDesktopDropdown(null);
     if (closeTimerRef.current) {
       clearTimeout(closeTimerRef.current);
@@ -128,111 +109,14 @@ export const Header: React.FC<HeaderProps> = ({ currentPath, navigate }) => {
               {t('nav.home')}
             </button>
 
-          {/* Webshop with Hover/Click dropdown */}
-          <div
-            className="relative"
-            data-dropdown-container="webshop"
-            onMouseEnter={() => openDropdown('webshop')}
-            onMouseLeave={closeDropdownWithDelay}
+          <button
+            onClick={() => handleNavClick('/webshop')}
+            className={`hover:text-stone-900 transition-colors ${
+              currentPath.startsWith('/webshop') ? 'text-amber-900 font-semibold underline underline-offset-4' : ''
+            }`}
           >
-            <button
-              onClick={() => handleNavClick('/webshop')}
-              className={`flex items-center gap-1 hover:text-stone-900 transition-colors py-2 ${
-                currentPath.startsWith('/webshop') ? 'text-amber-900 font-semibold underline underline-offset-4' : ''
-              }`}
-              aria-expanded={desktopDropdown === 'webshop'}
-              aria-haspopup="true"
-            >
-              <span>{t('nav.webshop')}</span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 text-stone-400 transition-transform duration-200 ${
-                  desktopDropdown === 'webshop' ? 'rotate-180 text-amber-900' : ''
-                }`}
-              />
-            </button>
-
-            {/* Submenu Container with Invisible Hover Bridge to Eliminate Gaps */}
-            <div
-              className={`absolute top-full left-0 pt-1.5 w-72 z-50 transition-all duration-200 ease-out ${
-                desktopDropdown === 'webshop'
-                  ? 'opacity-100 visible translate-y-0 pointer-events-auto'
-                  : 'opacity-0 invisible -translate-y-1 pointer-events-none'
-              }`}
-              onMouseEnter={cancelCloseDropdown}
-              onMouseLeave={closeDropdownWithDelay}
-            >
-              {/* Invisible Hover Zone Bridge (eliminates any margin/air gap between button & card) */}
-              <div className="absolute -top-3 left-0 right-0 h-3 bg-transparent" aria-hidden="true" />
-
-              <div className="bg-white rounded-xl shadow-xl border border-stone-200 py-2">
-                <div className="px-3 py-1.5 text-[11px] font-semibold tracking-wider text-stone-400 uppercase">
-                  {t('nav.shop_assortment')}
-                </div>
-
-                {/* Dedicated New Category Link in Dropdown */}
-                <button
-                  onClick={() => handleNavClick('/webshop?category=new_products')}
-                  className="w-full text-left px-3.5 py-2 text-xs font-semibold text-amber-900 bg-amber-50/70 hover:bg-amber-100/90 flex items-center justify-between border-b border-stone-100 transition-colors"
-                >
-                  <span className="flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-700" />
-                    <span>Nieuw · Te Ontdekken</span>
-                  </span>
-                  <span className="text-[11px] uppercase font-bold text-amber-900 bg-amber-200/80 px-1.5 py-0.5 rounded-full">
-                    Nieuw
-                  </span>
-                </button>
-
-                {WEBSHOP_SUBCATEGORIES.map((sub) => {
-                  if (sub.categoryFilter === 'new_products') return null; // already rendered as highlight above
-                  if (sub.id === 'blends') {
-                    return (
-                      <div key={sub.id} className="border-b border-stone-100 pb-1 mb-1">
-                        <button
-                          onClick={() => handleNavClick(`/webshop?category=${sub.categoryFilter}`)}
-                          className="w-full text-left px-4 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50 hover:text-stone-950 flex items-center justify-between transition-colors"
-                        >
-                          <span>{sub.name}</span>
-                          <ChevronRight className="w-3 h-3 text-stone-400" />
-                        </button>
-                        <div className="pl-4 pr-3 py-1.5 grid grid-cols-2 gap-1.5 bg-stone-50/80 rounded-lg mx-2 mb-1 border border-stone-100">
-                          {blendCategories.map((b) => {
-                            const IconComponent = b.icon;
-                            return (
-                              <button
-                                key={b.id}
-                                onClick={() =>
-                                  handleNavClick(
-                                    b.id === 'all'
-                                      ? '/webshop?category=blends'
-                                      : `/webshop?category=blends&sub=${b.id}`
-                                  )
-                                }
-                                className="text-left text-[11px] text-stone-700 hover:text-amber-950 py-1 px-1.5 rounded-md hover:bg-white transition-colors flex items-center gap-1.5 font-medium hover:shadow-2xs"
-                              >
-                                <IconComponent className="w-3 h-3 text-amber-800/80 shrink-0" />
-                                <span className="truncate">{b.name}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  }
-                  return (
-                    <button
-                      key={sub.id}
-                      onClick={() => handleNavClick(`/webshop?category=${sub.categoryFilter}`)}
-                      className="w-full text-left px-4 py-2 text-xs text-stone-700 hover:bg-stone-50 hover:text-stone-950 flex items-center justify-between transition-colors"
-                    >
-                      <span>{sub.name}</span>
-                      <ChevronRight className="w-3 h-3 text-stone-400" />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+            {t('nav.webshop')}
+          </button>
 
           <button
             onClick={() => handleNavClick('/kantoor-en-horeca')}

@@ -55,7 +55,7 @@ export const SubscriptionConfigurator: React.FC<SubscriptionConfiguratorProps> =
   );
 
   const [selectedCoffeeId, setSelectedCoffeeId] = useState<string>(
-    eligibleCoffees.find((c) => c.id === 'prod-selection-daily')?.id || eligibleCoffees[0]?.id || ''
+    eligibleCoffees[0]?.id || ''
   );
 
   const selectedCoffee =

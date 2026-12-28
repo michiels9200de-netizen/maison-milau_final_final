@@ -600,27 +600,15 @@ export function userCanAccessOrder(user: any, order: any): boolean {
   return false;
 }
 
-// Full Coffee Catalog Pricing Ladder for Subscription Recalculation
+// Full Coffee Catalog Pricing Ladder — Exclusively 7 Single Origins
 export const COFFEE_PRICING_CATALOG: Record<string, { collection: string; prices: Record<string, number> }> = {
-  'Budget Espresso': { collection: 'Budget', prices: { '250g': 5.50, '500g': 9.95, '1kg': 19.95 } },
-  'Budget Omni': { collection: 'Budget', prices: { '250g': 5.25, '500g': 9.50, '1kg': 18.95 } },
-  'Budget Filter': { collection: 'Budget', prices: { '250g': 5.50, '500g': 9.95, '1kg': 19.95 } },
-  'Value Espresso': { collection: 'Value', prices: { '250g': 6.25, '500g': 11.50, '1kg': 22.95 } },
-  'Value Omni': { collection: 'Value', prices: { '250g': 5.95, '500g': 10.95, '1kg': 21.95 } },
-  'Value Filter': { collection: 'Value', prices: { '250g': 6.50, '500g': 11.95, '1kg': 23.95 } },
-  'Selection Daily': { collection: 'Selection', prices: { '250g': 8.50, '500g': 15.95, '1kg': 31.95 } },
-  'Selection Espresso': { collection: 'Selection', prices: { '250g': 8.95, '500g': 16.50, '1kg': 32.95 } },
-  'Selection Lungo': { collection: 'Selection', prices: { '250g': 8.95, '500g': 16.95, '1kg': 33.95 } },
-  'Colombia Huila Pitalito': { collection: 'Premium', prices: { '250g': 10.95, '500g': 20.95, '1kg': 41.95 } },
-  'Ethiopia Yirgacheffe': { collection: 'Premium', prices: { '250g': 11.50, '500g': 21.50, '1kg': 42.95 } },
-  'Guatemala Antigua': { collection: 'Premium', prices: { '250g': 10.95, '500g': 20.50, '1kg': 40.95 } },
-  'Bourbon Barrel Aged': { collection: 'Barrel Aged', prices: { '250g': 13.95, '500g': 26.95, '1kg': 53.95 } },
-  'Rum Cask Finish': { collection: 'Barrel Aged', prices: { '250g': 11.95, '500g': 22.95, '1kg': 45.95 } },
-  'Moscatel Cask Finish': { collection: 'Barrel Aged', prices: { '250g': 13.50, '500g': 26.50, '1kg': 52.95 } },
-  'Costa Rica Tarrazu Geisha': { collection: 'Prestige', prices: { '250g': 16.95, '500g': 32.95, '1kg': 64.95 } },
-  'Panama Boquete Geisha': { collection: 'Prestige', prices: { '250g': 17.95, '500g': 34.95, '1kg': 68.95 } },
-  'Sugarcane Decaf Colombia': { collection: 'Selection', prices: { '250g': 10.95, '500g': 20.95, '1kg': 39.95 } },
-  'Strawberry Infused': { collection: 'Infused', prices: { '250g': 15.50, '500g': 29.95, '1kg': 59.95 } },
+  'Rwanda Muyongwe – Gakenke (Fully Washed A+)': { collection: 'Single Origins', prices: { '150g': 5.00, '250g': 8.00, '500g': 15.00 } },
+  'Ethiopia Washed Sidamo Shentawene G1': { collection: 'Single Origins', prices: { '150g': 5.00, '250g': 8.00, '500g': 15.00 } },
+  'Thailand – Beanspire – Khun Lao (Anaerobic Natural)': { collection: 'Single Origins', prices: { '150g': 5.00, '250g': 8.00, '500g': 15.00 } },
+  'Uganda Zombo – Jukia Microstation (72hr Fermented Natural)': { collection: 'Single Origins', prices: { '150g': 5.00, '250g': 8.00, '500g': 15.00 } },
+  'Indonesië – Frinsa Collective': { collection: 'Single Origins', prices: { '150g': 5.00, '250g': 8.00, '500g': 15.00 } },
+  'Kenya AB Murue Kavutiri': { collection: 'Single Origins', prices: { '150g': 5.00, '250g': 8.00, '500g': 15.00 } },
+  'Colombia Pink Bourbon Natural – Pachamama Rituals': { collection: 'Single Origins', prices: { '150g': 5.00, '250g': 8.00, '500g': 15.00 } },
 };
 
 export function calculateSubscriptionPricing(
@@ -641,17 +629,18 @@ export function calculateSubscriptionPricing(
     if (key) found = COFFEE_PRICING_CATALOG[key];
   }
 
-  const baseUnitPrice = found?.prices[weight] || found?.prices['1kg'] || (weight === '250g' ? 8.50 : weight === '500g' ? 15.95 : 31.95);
+  const baseUnitPrice = found?.prices[weight] || (weight === '150g' ? 5.00 : weight === '500g' ? 15.00 : 8.00);
   const basePrice = baseUnitPrice * Math.max(1, quantity);
-  const collection = found?.collection || 'Selection';
+  const collection = found?.collection || 'Single Origins';
   const discountPercent = 10;
   const discountAmount = Math.round(basePrice * 0.10 * 100) / 100;
   const discountedPrice = Math.round((basePrice - discountAmount) * 100) / 100;
 
   // Monthly subscription consumption calculation in kg
   let kgPerUnit = 0.25;
-  if (weight.includes('1kg') || weight.includes('1 kg')) kgPerUnit = 1.0;
+  if (weight.includes('150g') || weight.includes('150 g')) kgPerUnit = 0.15;
   else if (weight.includes('500g') || weight.includes('500 g')) kgPerUnit = 0.5;
+  else if (weight.includes('1kg') || weight.includes('1 kg')) kgPerUnit = 1.0;
   else if (weight.includes('2kg') || weight.includes('2 kg')) kgPerUnit = 2.0;
 
   const deliveriesPerMonth = frequency === '2_weken' ? 2 : frequency === '3_weken' ? 1.3333 : 1;

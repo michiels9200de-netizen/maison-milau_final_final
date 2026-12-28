@@ -168,17 +168,6 @@ export const StockProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     (productId: string): RoasteryInventoryItem | undefined => {
       if (!productId) return undefined;
       if (stockMap[productId]) return stockMap[productId];
-
-      const aliasMap: Record<string, string> = {
-        'prod-so-gesha': 'prod-origin-ethiopia',
-        'prod-origin-ethiopia': 'prod-so-gesha',
-        'prod-origin-geisha': 'prod-so-gesha',
-        'prod-so-pink-bourbon': 'prod-origin-colombia',
-        'prod-origin-colombia': 'prod-so-pink-bourbon',
-      };
-
-      const mapped = aliasMap[productId];
-      if (mapped && stockMap[mapped]) return stockMap[mapped];
       return undefined;
     },
     [stockMap]
@@ -212,14 +201,7 @@ export const StockProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const sanitizedKg = Math.max(0, Number(stockKg) || 0);
       const now = new Date().toISOString();
 
-      const aliasMap: Record<string, string[]> = {
-        'prod-so-gesha': ['prod-origin-ethiopia', 'prod-origin-geisha'],
-        'prod-origin-ethiopia': ['prod-so-gesha', 'prod-origin-geisha'],
-        'prod-origin-geisha': ['prod-so-gesha', 'prod-origin-ethiopia'],
-        'prod-so-pink-bourbon': ['prod-origin-colombia'],
-        'prod-origin-colombia': ['prod-so-pink-bourbon'],
-      };
-      const targets = [productId, ...(aliasMap[productId] || [])];
+      const targets = [productId];
 
       // 1. Optimistic Local State Update
       setStockMap((prev) => {
@@ -510,7 +492,25 @@ export const StockProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         };
       }
 
-      // 2. Dynamic Calculation Based on Live Database Available kg
+      // 2. If record is not loaded yet from server, default valid Single Origins to available so ordering works seamlessly
+      if (!record && pid.startsWith('so-')) {
+        return {
+          status: 'available',
+          statusCode: 'available',
+          label: 'Beschikbaar',
+          badge: '🟢 Beschikbaar',
+          detailText: 'Beschikbaar',
+          color: 'green',
+          badgeClass: 'bg-emerald-50 text-emerald-900 border-emerald-300 shadow-2xs',
+          dotClass: 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]',
+          stockKg: 15,
+          isPurchasable: true,
+          manualStatus: 'auto',
+          isConfigured: true,
+        };
+      }
+
+      // 3. Dynamic Calculation Based on Live Database Available kg
       if (currentStockKg <= 0) {
         return {
           status: 'out_of_stock',

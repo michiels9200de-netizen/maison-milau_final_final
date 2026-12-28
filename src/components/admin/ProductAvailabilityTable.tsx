@@ -284,10 +284,7 @@ export const ProductAvailabilityTable: React.FC<ProductAvailabilityTableProps> =
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
           {[
             { id: 'all', label: 'Alle Producten' },
-            { id: 'blends', label: 'Blends' },
             { id: 'single_origins', label: 'Single Origins' },
-            { id: 'capsules', label: 'Capsules' },
-            { id: 'giftboxes', label: 'Giftboxes' },
           ].map((f) => (
             <button
               key={f.id}
