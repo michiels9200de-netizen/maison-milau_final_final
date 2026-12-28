@@ -1,25 +1,14 @@
 import React from 'react';
 import {
   ArrowRight,
-  CheckCircle2,
   Building2,
   Award,
   Sparkles,
-  Compass,
   ShoppingBag,
   Calendar,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { MediaPlaceholder } from '../components/MediaPlaceholder';
 import coffeeBeansHeroBg from '../assets/images/coffee_beans_hero_bg.jpg';
-import {
-  FreshRoastIllustration,
-  SpecialtyGradeIllustration,
-  SubscriptionAdvantageIllustration,
-  MasterRoasterIllustration,
-  BaristaEventIllustration,
-  LocalMarketsIllustration,
-} from '../components/home/PromiseIllustrations';
 
 interface HomePageProps {
   navigate: (path: string) => void;
@@ -87,9 +76,14 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-8 items-center">
             {/* Left: Hero Copy */}
             <div className="lg:col-span-7 max-w-2xl">
-              <div className="text-[11px] font-semibold uppercase tracking-widest text-amber-400 mb-2.5 flex items-center gap-2">
+              <div className="text-[11px] font-semibold uppercase tracking-widest text-amber-400 mb-2 flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
                 <span>{t('hero.badge')}</span>
+              </div>
+
+              <div className="inline-flex items-center gap-2 bg-emerald-950/75 border border-emerald-500/40 text-emerald-200 px-3 py-1 rounded-full text-xs font-medium mb-3 backdrop-blur-xs">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                <span>Online bestellingen zijn nu geopend</span>
               </div>
 
               {/* H1: High-Contrast Premium Display Typography */}
@@ -156,174 +150,11 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
         </div>
       </section>
 
-      {/* Maison Milau Beloften - Premium Artisan Brand Statement & Customer Reassurance */}
+      {/* Ontdek Maison Milau Call to Action */}
       <section className="relative py-12 sm:py-16 bg-gradient-to-b from-[#F6F1E7] via-[#FAF7F2] to-[#FAF7F2] border-b border-[#E5DDD0]">
-        {/* Subtle warm ambient feathering at top of section for smooth continuous flow */}
-        <div className="absolute top-0 inset-x-0 h-6 bg-gradient-to-b from-amber-950/5 to-transparent pointer-events-none" />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
-          <div className="max-w-3xl mb-8 sm:mb-10">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-amber-900 bg-amber-100/80 border border-amber-900/15 px-3 py-0.5 rounded-full mb-2.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-800" />
-              <span>{t('promises.badge')}</span>
-            </div>
-            {/* H2 */}
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-stone-900 font-serif">
-              {t('promises.title')}
-            </h2>
-            <p className="text-xs sm:text-sm md:text-base text-stone-600 mt-1.5 leading-relaxed">
-              {t('promises.subtitle')}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-            {/* Promise 1: Versheid & Aroma */}
-            <div className="group bg-white rounded-2xl p-6 sm:p-7 border border-amber-200/80 shadow-[0_4px_20px_-4px_rgba(217,119,6,0.08),0_1px_4px_-1px_rgba(40,24,14,0.04)] hover:shadow-[0_16px_36px_-6px_rgba(217,119,6,0.18)] hover:border-amber-500 hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between relative overflow-hidden text-center">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/5 rounded-full blur-2xl pointer-events-none" />
-              <div className="flex flex-col items-center">
-                <span className="text-[10px] sm:text-[10.5px] font-bold uppercase tracking-wider text-orange-950 bg-orange-50 border border-orange-200/90 px-3 py-1 rounded-full shadow-2xs mb-2.5">
-                  Versheid & Aroma
-                </span>
-                <h3 className="text-lg sm:text-xl font-bold text-stone-900 font-serif leading-snug tracking-tight group-hover:text-amber-950 transition-colors">
-                  Altijd vers gebrand
-                </h3>
-                <div className="my-5 sm:my-6 flex items-center justify-center">
-                  <div className="w-22 h-22 sm:w-26 sm:h-26 rounded-2xl bg-gradient-to-br from-amber-50 via-orange-50/70 to-amber-100/90 border border-amber-300/80 p-2 flex items-center justify-center shrink-0 shadow-xs group-hover:scale-108 group-hover:border-amber-500 group-hover:shadow-md transition-all duration-300">
-                    <FreshRoastIllustration className="w-full h-full" />
-                  </div>
-                </div>
-              </div>
-              <div className="mt-auto pt-3.5 border-t border-amber-100/80 flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-amber-950 text-center">
-                <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>Gegarandeerd binnen 14 dagen na branding geleverd</span>
-              </div>
-            </div>
-
-            {/* Promise 2: Kwaliteit & Eerlijkheid */}
-            <div className="group bg-white rounded-2xl p-6 sm:p-7 border border-emerald-200/80 shadow-[0_4px_20px_-4px_rgba(5,150,105,0.08),0_1px_4px_-1px_rgba(40,24,14,0.04)] hover:shadow-[0_16px_36px_-6px_rgba(5,150,105,0.18)] hover:border-emerald-500 hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between relative overflow-hidden text-center">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/5 rounded-full blur-2xl pointer-events-none" />
-              <div className="flex flex-col items-center">
-                <span className="text-[10px] sm:text-[10.5px] font-bold uppercase tracking-wider text-emerald-950 bg-emerald-50 border border-emerald-200/90 px-3 py-1 rounded-full shadow-2xs mb-2.5">
-                  Kwaliteit & Eerlijkheid
-                </span>
-                <h3 className="text-lg sm:text-xl font-bold text-stone-900 font-serif leading-snug tracking-tight group-hover:text-emerald-950 transition-colors">
-                  Eerlijke luxe & topkwaliteit
-                </h3>
-                <div className="my-5 sm:my-6 flex items-center justify-center">
-                  <div className="w-22 h-22 sm:w-26 sm:h-26 rounded-2xl bg-gradient-to-br from-emerald-50 via-teal-50/70 to-emerald-100/90 border border-emerald-300/80 p-2 flex items-center justify-center shrink-0 shadow-xs group-hover:scale-108 group-hover:border-emerald-500 group-hover:shadow-md transition-all duration-300">
-                    <SpecialtyGradeIllustration className="w-full h-full" />
-                  </div>
-                </div>
-              </div>
-              <div className="mt-auto pt-3.5 border-t border-emerald-100/80 flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-emerald-950 text-center">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>SCA 84+ score · Aantoonbaar superieur aan supermarktkoffie</span>
-              </div>
-            </div>
-
-            {/* Promise 3: Voordeel & Gemak */}
-            <div className="group bg-white rounded-2xl p-6 sm:p-7 border border-indigo-200/80 shadow-[0_4px_20px_-4px_rgba(79,70,229,0.08),0_1px_4px_-1px_rgba(40,24,14,0.04)] hover:shadow-[0_16px_36px_-6px_rgba(79,70,229,0.18)] hover:border-indigo-500 hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between relative overflow-hidden text-center">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/5 rounded-full blur-2xl pointer-events-none" />
-              <div className="flex flex-col items-center">
-                <span className="text-[10px] sm:text-[10.5px] font-bold uppercase tracking-wider text-indigo-950 bg-indigo-50 border border-indigo-200/90 px-3 py-1 rounded-full shadow-2xs mb-2.5">
-                  Abonnement & Voordeel
-                </span>
-                <h3 className="text-lg sm:text-xl font-bold text-stone-900 font-serif leading-snug tracking-tight group-hover:text-indigo-950 transition-colors">
-                  Koffie-abonnement met 10% voordeel
-                </h3>
-                <div className="my-5 sm:my-6 flex items-center justify-center">
-                  <div className="w-22 h-22 sm:w-26 sm:h-26 rounded-2xl bg-gradient-to-br from-indigo-50 via-violet-50/70 to-indigo-100/90 border border-indigo-300/80 p-2 flex items-center justify-center shrink-0 shadow-xs group-hover:scale-108 group-hover:border-indigo-500 group-hover:shadow-md transition-all duration-300">
-                    <SubscriptionAdvantageIllustration className="w-full h-full" />
-                  </div>
-                </div>
-              </div>
-              <div className="mt-auto pt-3.5 border-t border-indigo-100/80 flex flex-col items-center justify-center gap-1 text-xs sm:text-sm font-semibold text-indigo-950 text-center">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-indigo-600 shrink-0" />
-                  <span>10% korting op elke levering binnen uw abonnement</span>
-                </div>
-                <div className="text-[11px] sm:text-xs text-indigo-900/85 font-medium">
-                  Gratis verzending bij abonnementen vanaf 2kg per maand
-                </div>
-              </div>
-            </div>
-
-            {/* Promise 4: Atelier & Signatuur */}
-            <div className="group bg-white rounded-2xl p-6 sm:p-7 border border-rose-200/80 shadow-[0_4px_20px_-4px_rgba(225,29,72,0.08),0_1px_4px_-1px_rgba(40,24,14,0.04)] hover:shadow-[0_16px_36px_-6px_rgba(225,29,72,0.18)] hover:border-rose-500 hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between relative overflow-hidden text-center">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-rose-500/5 rounded-full blur-2xl pointer-events-none" />
-              <div className="flex flex-col items-center">
-                <span className="text-[10px] sm:text-[10.5px] font-bold uppercase tracking-wider text-rose-950 bg-rose-50 border border-rose-200/90 px-3 py-1 rounded-full shadow-2xs mb-2.5">
-                  Atelier & Signatuur
-                </span>
-                <h3 className="text-lg sm:text-xl font-bold text-stone-900 font-serif leading-snug tracking-tight group-hover:text-rose-950 transition-colors">
-                  Eigen signatuurblend & private label
-                </h3>
-                <div className="my-5 sm:my-6 flex items-center justify-center">
-                  <div className="w-22 h-22 sm:w-26 sm:h-26 rounded-2xl bg-gradient-to-br from-rose-50 via-amber-50/70 to-rose-100/90 border border-rose-300/80 p-2 flex items-center justify-center shrink-0 shadow-xs group-hover:scale-108 group-hover:border-rose-500 group-hover:shadow-md transition-all duration-300">
-                    <MasterRoasterIllustration className="w-full h-full" />
-                  </div>
-                </div>
-              </div>
-              <div className="mt-auto pt-3.5 border-t border-rose-100/80 flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-rose-950 text-center">
-                <CheckCircle2 className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>Private label co-creatie & cuppingsessie in ons atelier</span>
-              </div>
-            </div>
-
-            {/* Promise 5: Events & Beleving */}
-            <div className="group bg-white rounded-2xl p-6 sm:p-7 border border-amber-300/80 shadow-[0_4px_20px_-4px_rgba(245,158,11,0.1),0_1px_4px_-1px_rgba(40,24,14,0.04)] hover:shadow-[0_16px_36px_-6px_rgba(245,158,11,0.22)] hover:border-amber-600 hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between relative overflow-hidden text-center">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/5 rounded-full blur-2xl pointer-events-none" />
-              <div className="flex flex-col items-center">
-                <span className="text-[10px] sm:text-[10.5px] font-bold uppercase tracking-wider text-amber-950 bg-amber-100/90 border border-amber-300 px-3 py-1 rounded-full shadow-2xs mb-2.5">
-                  Events & Beleving
-                </span>
-                <h3 className="text-lg sm:text-xl font-bold text-stone-900 font-serif leading-snug tracking-tight group-hover:text-amber-950 transition-colors">
-                  Barista-bar beleving op uw feest
-                </h3>
-                <div className="my-5 sm:my-6 flex items-center justify-center">
-                  <div className="w-22 h-22 sm:w-26 sm:h-26 rounded-2xl bg-gradient-to-br from-amber-50 via-yellow-50/70 to-amber-100/90 border border-amber-400/80 p-2 flex items-center justify-center shrink-0 shadow-xs group-hover:scale-108 group-hover:border-amber-600 group-hover:shadow-md transition-all duration-300">
-                    <BaristaEventIllustration className="w-full h-full" />
-                  </div>
-                </div>
-              </div>
-              <div className="mt-auto pt-3.5 border-t border-amber-100 flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-amber-950 text-center">
-                <CheckCircle2 className="w-4 h-4 text-amber-700 shrink-0" />
-                <span>Mobiele barista bar, apparatuurverhuur & service op maat</span>
-              </div>
-            </div>
-
-            {/* Promise 6: Lokaal Verankerd */}
-            <div className="group bg-white rounded-2xl p-6 sm:p-7 border border-sky-200/80 shadow-[0_4px_20px_-4px_rgba(2,132,199,0.08),0_1px_4px_-1px_rgba(40,24,14,0.04)] hover:shadow-[0_16px_36px_-6px_rgba(2,132,199,0.18)] hover:border-sky-500 hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between relative overflow-hidden text-center">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-sky-500/5 rounded-full blur-2xl pointer-events-none" />
-              <div className="flex flex-col items-center">
-                <span className="text-[10px] sm:text-[10.5px] font-bold uppercase tracking-wider text-sky-950 bg-sky-50 border border-sky-200/90 px-3 py-1 rounded-full shadow-2xs mb-2.5">
-                  Lokaal Verankerd
-                </span>
-                <h3 className="text-lg sm:text-xl font-bold text-stone-900 font-serif leading-snug tracking-tight group-hover:text-sky-950 transition-colors">
-                  Lokaal verankerd & wekelijks ontmoeten
-                </h3>
-                <div className="my-5 sm:my-6 flex items-center justify-center">
-                  <div className="w-22 h-22 sm:w-26 sm:h-26 rounded-2xl bg-gradient-to-br from-sky-50 via-blue-50/70 to-sky-100/90 border border-sky-300/80 p-2 flex items-center justify-center shrink-0 shadow-xs group-hover:scale-108 group-hover:border-sky-500 group-hover:shadow-md transition-all duration-300">
-                    <LocalMarketsIllustration className="w-full h-full" />
-                  </div>
-                </div>
-              </div>
-              <div className="mt-auto pt-3.5 border-t border-sky-100/80 flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-sky-950 text-center">
-                <CheckCircle2 className="w-4 h-4 text-sky-600 shrink-0" />
-                <span>Markten Dendermonde, Wetteren & Aalst · Atelierbezoek</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Subtle Subscription Benefit Note */}
-          <div className="mt-6 flex justify-center">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-50/80 border border-amber-200/80 text-xs sm:text-sm text-stone-700">
-              <span className="text-amber-700">✨</span>
-              <span><strong>Tip:</strong> Koffie-abonnementen vanaf 2kg per maand genieten altijd van gratis verzending.</span>
-            </div>
-          </div>
-
           {/* Natural Exploration Call to Action (Inspiring & Non-Aggressive) */}
-          <div className="mt-10 sm:mt-14 pt-8 sm:pt-10 border-t border-stone-200/80">
+          <div>
             <div className="bg-gradient-to-br from-[#1C1009] via-[#24140B] to-[#1C1009] rounded-2xl p-6 sm:p-8 text-stone-100 shadow-xl border border-amber-900/30 relative overflow-hidden">
               {/* Subtle ambient roasting warmth glow */}
               <div

@@ -37,8 +37,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
   const { currentUser, accountType } = useAuth();
   const isB2B = accountType === 'professioneel' || currentUser?.accountType === 'professioneel';
 
-  const [deliveryMethod, setDeliveryMethod] = useState<'bpost' | 'atelier' | 'markt'>('bpost');
-  const [marketLocation, setMarketLocation] = useState<string>('Dendermonde (Maandag)');
+  const [deliveryMethod, setDeliveryMethod] = useState<'bpost' | 'dendermonde' | 'atelier'>('bpost');
   const [formData, setFormData] = useState({
     name: currentUser?.name || '',
     email: currentUser?.email || '',
@@ -179,8 +178,21 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
     }
   };
 
-  const effectiveShipping = deliveryMethod === 'bpost' ? shippingCost : 0;
+  const isDendermonde9200 = formData.postalCode.trim() === '9200';
+  const effectiveShipping =
+    deliveryMethod === 'atelier' || deliveryMethod === 'dendermonde' || isDendermonde9200
+      ? 0
+      : shippingCost;
   const grandTotal = Math.max(0, subtotal - discountAmount) + effectiveShipping;
+
+  const getDeliveryLabel = (method: string, postalCode?: string) => {
+    if (method === 'dendermonde') return 'Gratis levering Groot Dendermonde (9200)';
+    if (method === 'atelier') return 'Gratis afhalen in Atelier Maison Milau (Oudegem)';
+    if (postalCode && postalCode.trim() === '9200') {
+      return 'Gratis levering Groot Dendermonde (9200)';
+    }
+    return method === 'bpost' ? 'bpost Thuislevering' : method;
+  };
 
   const handleProcessOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -190,6 +202,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
       const msg = 'Uw bestelling bevat artikelen die momenteel niet beschikbaar zijn of binnenkort worden verwacht. Verwijder deze artikelen om door te gaan.';
       setErrorMessage(msg);
       alert(msg);
+      return;
+    }
+
+    if (deliveryMethod === 'dendermonde' && !isDendermonde9200) {
+      const msg = 'Gratis levering Groot Dendermonde is enkel beschikbaar voor postcode 9200. Vul postcode 9200 in of kies bpost Thuislevering.';
+      setErrorMessage(msg);
       return;
     }
 
@@ -205,7 +223,6 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
         customerPhone: formData.phone,
         items,
         deliveryMethod,
-        marketLocation: deliveryMethod === 'markt' ? marketLocation : undefined,
         shippingAddress: {
           street: formData.street,
           houseNumber: formData.houseNumber,
@@ -371,8 +388,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
             </div>
             <div className="flex justify-between">
               <span className="text-stone-500">Levermethode:</span>
-              <span className="font-medium text-stone-900 capitalize">
-                {orderComplete.deliveryMethod} {orderComplete.marketLocation ? `(${orderComplete.marketLocation})` : ''}
+              <span className="font-medium text-stone-900">
+                {getDeliveryLabel(orderComplete.deliveryMethod, orderComplete.shippingAddress?.postalCode)}
               </span>
             </div>
             <div className="flex justify-between">
@@ -582,15 +599,61 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
                     <div className="flex-1">
                       <div className="flex justify-between font-semibold text-stone-900">
                         <span>bpost Thuislevering</span>
-                        <span>{shippingCost === 0 ? 'Gratis' : `€${shippingCost.toFixed(2)}`}</span>
+                        <span>
+                          {shippingCost === 0 || isDendermonde9200 ? (
+                            <span className="text-emerald-700 font-bold">Gratis</span>
+                          ) : (
+                            `€${shippingCost.toFixed(2)}`
+                          )}
+                        </span>
                       </div>
                       <p className="text-stone-500 mt-0.5">
-                        Binnen 2-3 werkdagen bezorgd met trackingcode. Gratis vanaf €45 of abonnement vanaf 2kg/maand.
+                        Binnen 2-3 werkdagen bezorgd met trackingcode. Gratis vanaf €45, in Groot Dendermonde (9200) of bij abonnement vanaf 2kg/maand.
+                      </p>
+                      {isDendermonde9200 && deliveryMethod === 'bpost' && (
+                        <p className="text-emerald-700 font-medium mt-1">
+                          Postcode 9200 herkend — gratis levering in Groot Dendermonde automatisch toegepast.
+                        </p>
+                      )}
+                    </div>
+                  </label>
+
+                  {/* Option 2: Gratis levering Groot Dendermonde (9200) */}
+                  <label
+                    className={`p-4 rounded-xl border flex items-start gap-3 cursor-pointer transition-colors ${
+                      deliveryMethod === 'dendermonde'
+                        ? 'border-amber-900 bg-amber-50/50'
+                        : 'border-stone-200 hover:bg-stone-50'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="delivery"
+                      checked={deliveryMethod === 'dendermonde'}
+                      onChange={() => {
+                        setDeliveryMethod('dendermonde');
+                        if (!formData.postalCode.trim()) {
+                          setFormData((prev) => ({
+                            ...prev,
+                            postalCode: '9200',
+                            city: prev.city || 'Dendermonde',
+                          }));
+                        }
+                      }}
+                      className="accent-amber-900 mt-1"
+                    />
+                    <div className="flex-1">
+                      <div className="flex justify-between font-semibold text-stone-900">
+                        <span>Gratis Levering Groot Dendermonde (9200)</span>
+                        <span className="text-emerald-700 font-bold">Gratis</span>
+                      </div>
+                      <p className="text-stone-500 mt-0.5">
+                        Persoonlijke gratis levering aan huis binnen postcode 9200 (Dendermonde, Oudegem, Schoonaarde, Appels, Baasrode, Grembergen, Mespelare &amp; Sint-Gillis).
                       </p>
                     </div>
                   </label>
 
-                  {/* Option 2: Atelier afhaling */}
+                  {/* Option 3: Atelier afhaling */}
                   <label
                     className={`p-4 rounded-xl border flex items-start gap-3 cursor-pointer transition-colors ${
                       deliveryMethod === 'atelier'
@@ -613,44 +676,6 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
                       <p className="text-stone-500 mt-0.5">
                         Jef Scheirsstraat 29, 9200 Oudegem (Dendermonde). Klaar binnen 24 uur na bestelling.
                       </p>
-                    </div>
-                  </label>
-
-                  {/* Option 3: Markt afhaling */}
-                  <label
-                    className={`p-4 rounded-xl border flex items-start gap-3 cursor-pointer transition-colors ${
-                      deliveryMethod === 'markt'
-                        ? 'border-amber-900 bg-amber-50/50'
-                        : 'border-stone-200 hover:bg-stone-50'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="delivery"
-                      checked={deliveryMethod === 'markt'}
-                      onChange={() => setDeliveryMethod('markt')}
-                      className="accent-amber-900 mt-1"
-                    />
-                    <div className="flex-1">
-                      <div className="flex justify-between font-semibold text-stone-900">
-                        <span>Gratis Afhalen op de Wekelijkse Markt</span>
-                        <span className="text-emerald-700 font-bold">Gratis</span>
-                      </div>
-                      <p className="text-stone-500 mt-0.5">
-                        Afhalen bij onze vaste marktwagen in Dendermonde, Wetteren of Aalst.
-                      </p>
-
-                      {deliveryMethod === 'markt' && (
-                        <select
-                          value={marketLocation}
-                          onChange={(e) => setMarketLocation(e.target.value)}
-                          className="mt-2 w-full p-2 bg-white border border-stone-300 rounded-lg text-xs focus:ring-2 focus:ring-amber-800"
-                        >
-                          <option>Dendermonde (Maandagochtend)</option>
-                          <option>Wetteren (Donderdagochtend)</option>
-                          <option>Aalst (Zaterdagochtend)</option>
-                        </select>
-                      )}
                     </div>
                   </label>
                 </div>
@@ -864,7 +889,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
                   <div className="flex justify-between">
                     <span>Verzendkosten</span>
                     <span className="font-semibold text-stone-900">
-                      {effectiveShipping === 0 ? 'Gratis' : `€${effectiveShipping.toFixed(2)}`}
+                      {effectiveShipping === 0
+                        ? deliveryMethod === 'dendermonde' || isDendermonde9200
+                          ? 'Gratis (Groot Dendermonde 9200)'
+                          : 'Gratis'
+                        : `€${effectiveShipping.toFixed(2)}`}
                     </span>
                   </div>
                   <div className="flex justify-between">

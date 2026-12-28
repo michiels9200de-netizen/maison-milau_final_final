@@ -44,9 +44,9 @@ export const ShippingReturnsPage: React.FC<ShippingReturnsPageProps> = () => {
             </div>
 
             <div className="p-4 bg-stone-50 rounded-xl border border-stone-200">
-              <div className="font-semibold text-stone-900">Gratis Afhalen in het Atelier</div>
+              <div className="font-semibold text-stone-900">Gratis Levering Groot Dendermonde (9200) & Afhalen in het Atelier</div>
               <p className="text-xs text-stone-600 mt-1">
-                U kunt uw bestelling altijd kosteloos afhalen in ons branderij-atelier te {CONFIG.atelierAddress.street}, {CONFIG.atelierAddress.city} of op onze wekelijkse marktlocaties (Dendermonde op maandag, Wetteren op donderdag, Aalst op zaterdag).
+                In Groot Dendermonde (postcode 9200) leveren wij uw bestelling altijd <strong>gratis</strong> aan huis. Daarnaast kunt u uw bestelling kosteloos afhalen in ons branderij-atelier te {CONFIG.atelierAddress.street}, {CONFIG.atelierAddress.city}.
               </p>
             </div>
           </div>

@@ -42,7 +42,7 @@ export const FAQPage: React.FC<FAQPageProps> = ({ navigate }) => {
         },
         {
           q: 'Wat zijn de verzendkosten in België en Nederland?',
-          a: 'Verzending binnen België met bpost bedraagt €4,95 voor thuisbezorging. Vanaf een bestelwaarde van €45,00 verzenden wij volledig gratis. Afhalen in ons Atelier in Oudegem of bij onze marktkramen in Dendermonde, Wetteren en Aalst is altijd 100% gratis.',
+          a: 'Verzending binnen België met bpost bedraagt €4,95 voor thuisbezorging. Vanaf een bestelwaarde van €45,00 verzenden wij volledig gratis. Levering in Groot Dendermonde (postcode 9200) en afhalen in ons Atelier in Oudegem zijn altijd 100% gratis.',
         },
         {
           q: 'Hoe zit het met leveringen voor B2B en zakelijke klanten?',

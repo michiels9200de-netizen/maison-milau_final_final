@@ -1076,8 +1076,7 @@ async function handleCreateOrderAndPayment(payload: any, req: Request) {
   const customerName = payload.customerName || payload.orderData?.customerName || 'Klant';
   const customerEmail = payload.customerEmail || payload.orderData?.customerEmail || 'klant@voorbeeld.be';
   const customerPhone = payload.customerPhone || payload.orderData?.customerPhone || '';
-  const deliveryMethod = payload.deliveryMethod || payload.orderData?.deliveryMethod || 'bpost';
-  const marketLocation = payload.marketLocation || payload.orderData?.marketLocation;
+  const rawDeliveryMethod = payload.deliveryMethod || payload.orderData?.deliveryMethod || 'bpost';
   const shippingAddress = payload.shippingAddress || payload.orderData?.shippingAddress || {
     street: 'Kerkstraat',
     houseNumber: '1',
@@ -1085,10 +1084,23 @@ async function handleCreateOrderAndPayment(payload: any, req: Request) {
     postalCode: '9200',
     country: 'België',
   };
+  const isDendermonde9200 = String(shippingAddress?.postalCode || '').trim() === '9200';
+  const deliveryMethod = rawDeliveryMethod;
+  const deliveryMethodLabel =
+    deliveryMethod === 'dendermonde' || (deliveryMethod === 'bpost' && isDendermonde9200)
+      ? 'Gratis levering Groot Dendermonde (9200)'
+      : deliveryMethod === 'atelier'
+      ? 'Gratis afhalen in Atelier Maison Milau (Oudegem)'
+      : deliveryMethod;
   const paymentMethod = payload.paymentMethod || payload.orderData?.paymentMethod || 'mollie';
   const subtotal = Number(payload.subtotal || payload.orderData?.subtotal || items.reduce((sum: number, it: any) => sum + (it.price * (it.quantity || 1)), 0));
-  const shippingCost = Number(payload.shippingCost || payload.orderData?.shippingCost || 0);
-  const total = Number(payload.total || payload.orderData?.total || (subtotal + shippingCost));
+  const rawShippingCost = Number(payload.shippingCost ?? payload.orderData?.shippingCost ?? 0);
+  const discountAmount = Number(payload.discountAmount ?? payload.orderData?.discountAmount ?? 0);
+  const shippingCost =
+    deliveryMethod === 'dendermonde' || deliveryMethod === 'atelier' || isDendermonde9200
+      ? 0
+      : rawShippingCost;
+  const total = Math.max(0, subtotal - discountAmount) + shippingCost;
   const vatAmount = Number((((subtotal / 1.06) * 0.06) + ((shippingCost / 1.21) * 0.21)).toFixed(2));
 
   const orderId = `ord-${Date.now().toString().slice(-4)}`;
@@ -1196,13 +1208,12 @@ async function handleCreateOrderAndPayment(payload: any, req: Request) {
     customerType: payload.customerType || 'particulier',
     companyName: payload.companyName || '',
     vatNumber: payload.vatNumber || '',
-    deliveryMethod,
-    marketLocation,
+    deliveryMethod: deliveryMethodLabel,
     shippingAddress,
     billingAddress: payload.billingAddress || shippingAddress,
     items,
     subtotal,
-    discountAmount: 0,
+    discountAmount,
     vatAmount,
     shippingCost,
     total,
