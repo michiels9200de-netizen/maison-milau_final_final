@@ -140,12 +140,74 @@ export function getAdminRecipients(): string[] {
   return [primary, ...getAdminCcRecipients(primary)];
 }
 
+const PUBLIC_WEBMAIL_DOMAINS = new Set([
+  'gmail.com',
+  'googlemail.com',
+  'yahoo.com',
+  'yahoo.be',
+  'yahoo.nl',
+  'yahoo.fr',
+  'hotmail.com',
+  'hotmail.be',
+  'hotmail.nl',
+  'outlook.com',
+  'outlook.be',
+  'outlook.nl',
+  'live.com',
+  'live.be',
+  'icloud.com',
+  'me.com',
+  'msn.com',
+  'telenet.be',
+  'skynet.be',
+  'proximus.be',
+  'pandora.be',
+]);
+
+function extractEmailDomain(address: string): string {
+  const bracketMatch = String(address || '').match(/<([^>]+)>/);
+  const emailOnly = (bracketMatch ? bracketMatch[1] : String(address || '')).trim().toLowerCase();
+  const atIndex = emailOnly.lastIndexOf('@');
+  return atIndex >= 0 ? emailOnly.slice(atIndex + 1).trim() : '';
+}
+
+function isSmtpAuthError(err: any): boolean {
+  const msg = String(err?.message || err?.response || '');
+  return (
+    err?.code === 'EAUTH' ||
+    err?.responseCode === 535 ||
+    /535[- ]5\.7\.8|Username and Password not accepted|BadCredentials/i.test(msg)
+  );
+}
+
+function formatSingleLineError(err: any): string {
+  return String(err?.message || err || 'Onbekende fout').replace(/\s+/g, ' ').trim();
+}
+
+export function getResendFromConfig(fallbackSenderEmail: string) {
+  const explicitFrom = (process.env.RESEND_FROM || '').trim();
+  const effectiveFrom = explicitFrom || `${SENDER_NAME} <${fallbackSenderEmail}>`;
+  const domain = extractEmailDomain(effectiveFrom);
+  const domainBlocked = !explicitFrom && Boolean(domain) && PUBLIC_WEBMAIL_DOMAINS.has(domain);
+  return {
+    explicitFrom,
+    effectiveFrom,
+    domain,
+    domainBlocked,
+    warning: domainBlocked
+      ? `Resend staat geen verzending toe vanaf "${domain}" zonder geverifieerd domein. Stel een eigen domein in via RESEND_FROM (bijv. "Maison Milau <noreply@maison-milau.be>") of gebruik Gmail SMTP met een geldig 16-tekens app-wachtwoord.`
+      : null,
+  };
+}
+
 export function getEmailConfigStatus() {
   const resendConfigured = hasResendConfig();
   const smtp = getSmtpCredentials();
   const smtpConfigured = Boolean(smtp.smtpUser && smtp.smtpPass);
   const primaryAdmin = getPrimaryAdminEmail();
   const adminCc = getAdminCcRecipients(primaryAdmin);
+  const senderEmail = (process.env.SENDER_EMAIL || smtp.smtpUser || SENDER_EMAIL || DEFAULT_ADMIN_EMAIL).trim();
+  const resendFrom = getResendFromConfig(senderEmail);
   const maskedSmtpUser = smtp.smtpUser
     ? smtp.smtpUser.replace(/^(.{2})(.*)(@.*)$/, (_, a, b, c) => `${a}${'*'.repeat(Math.min(b.length, 6))}${c}`)
     : null;
@@ -154,12 +216,17 @@ export function getEmailConfigStatus() {
     configured: resendConfigured || smtpConfigured,
     provider: resendConfigured
       ? smtpConfigured
-        ? 'Resend API + SMTP fallback'
+        ? resendFrom.domainBlocked
+          ? `SMTP (${smtp.smtpHost}:${smtp.smtpPort})`
+          : 'Resend API + SMTP fallback'
         : 'Resend API'
       : smtpConfigured
       ? `SMTP (${smtp.smtpHost}:${smtp.smtpPort})`
       : 'Geen provider geconfigureerd',
     resendConfigured,
+    resendFromConfigured: Boolean(resendFrom.explicitFrom),
+    resendFromDomainBlocked: resendConfigured && resendFrom.domainBlocked,
+    resendFromWarning: resendConfigured ? resendFrom.warning : null,
     smtpConfigured,
     smtpHost: smtp.smtpHost,
     smtpPort: smtp.smtpPort,
@@ -167,10 +234,10 @@ export function getEmailConfigStatus() {
     smtpUserMasked: maskedSmtpUser,
     adminEmail: primaryAdmin,
     adminCc,
-    senderEmail: (process.env.SENDER_EMAIL || smtp.smtpUser || SENDER_EMAIL || DEFAULT_ADMIN_EMAIL).trim(),
+    senderEmail,
     missingMessage:
       !resendConfigured && !smtpConfigured
-        ? 'Geen e-mailprovider ingesteld. Voeg SMTP_USER + SMTP_PASS (Gmail app-wachtwoord van 16 tekens) of RESEND_API_KEY toe in Settings → Secrets.'
+        ? 'Geen e-mailprovider ingesteld. Voeg SMTP_USER + SMTP_PASS (Gmail app-wachtwoord van 16 tekens) of RESEND_API_KEY + RESEND_FROM toe in Settings → Secrets.'
         : null,
   };
 }
@@ -215,7 +282,8 @@ export async function getTransporter(): Promise<Transporter> {
       return transporter;
     } catch (verifyErr: any) {
       transporterPromise = null;
-      console.error(`[SMTP ERROR] Verification failed on ${smtpHost}:${smtpPort}:`, verifyErr?.message || verifyErr);
+      const cleanErr = formatSingleLineError(verifyErr);
+      console.error(`[SMTP ERROR] Verification failed on ${smtpHost}:${smtpPort}:`, cleanErr);
       throw verifyErr;
     }
   })();
@@ -490,6 +558,16 @@ export async function sendEmail(options: {
       `<pre style="font-family:inherit;white-space:pre-wrap;">${escapeHtml(text)}</pre>`
     );
 
+  const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
+  const resendFrom = getResendFromConfig(effectiveSenderEmail);
+  const smtpReady = Boolean(smtpCreds.smtpUser && smtpCreds.smtpPass);
+  const initialProvider =
+    resendApiKey && !resendFrom.domainBlocked
+      ? 'Resend API'
+      : smtpReady
+      ? `SMTP (${smtpCreds.smtpHost}:${smtpCreds.smtpPort})`
+      : activeProvider;
+
   const logEntry: EmailLogEntry = {
     id: logId,
     type,
@@ -501,7 +579,7 @@ export async function sendEmail(options: {
     body: text,
     html: htmlBody,
     status: 'queued',
-    provider: hasResendConfig() ? 'Resend API' : activeProvider,
+    provider: initialProvider,
     attempts: 0,
     sentAt: new Date().toISOString(),
   };
@@ -511,72 +589,78 @@ export async function sendEmail(options: {
   const providerErrors: string[] = [];
 
   // 1. Try Resend HTTPS API first when RESEND_API_KEY is configured (works reliably over port 443)
-  const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
   if (resendApiKey) {
-    logEntry.attempts += 1;
-    try {
-      const resendFrom = process.env.RESEND_FROM || `${SENDER_NAME} <${effectiveSenderEmail}>`;
-      const payload: Record<string, any> = {
-        from: resendFrom,
-        to: [recipient],
-        ...(ccList.length > 0 ? { cc: ccList } : {}),
-        reply_to: replyTo || effectiveSenderEmail,
-        subject,
-        text,
-        html: htmlBody,
-      };
-      if (attachments && attachments.length > 0) {
-        payload.attachments = attachments
-          .filter((a) => a && a.content)
-          .map((a) => ({
-            filename: a.filename || 'bijlage.pdf',
-            content: Buffer.isBuffer(a.content)
-              ? a.content.toString('base64')
-              : Buffer.from(String(a.content)).toString('base64'),
-          }));
+    if (resendFrom.domainBlocked) {
+      console.warn(`[EMAIL WARN] Resend skipped for ${recipient}: ${resendFrom.warning}`);
+      providerErrors.push(`Resend: ${resendFrom.warning}`);
+    } else {
+      logEntry.attempts += 1;
+      try {
+        const payload: Record<string, any> = {
+          from: resendFrom.effectiveFrom,
+          to: [recipient],
+          ...(ccList.length > 0 ? { cc: ccList } : {}),
+          reply_to: replyTo || effectiveSenderEmail,
+          subject,
+          text,
+          html: htmlBody,
+        };
+        if (attachments && attachments.length > 0) {
+          payload.attachments = attachments
+            .filter((a) => a && a.content)
+            .map((a) => ({
+              filename: a.filename || 'bijlage.pdf',
+              content: Buffer.isBuffer(a.content)
+                ? a.content.toString('base64')
+                : Buffer.from(String(a.content)).toString('base64'),
+            }));
+        }
+
+        const resendRes = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${resendApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+        });
+
+        const resendJson: any = await resendRes.json().catch(() => ({}));
+        if (resendRes.ok && resendJson?.id) {
+          logEntry.status = 'sent';
+          logEntry.messageId = resendJson.id;
+          logEntry.sender = resendFrom.effectiveFrom;
+          logEntry.provider = 'Resend API';
+          console.log(`[EMAIL SUCCESS] Sent via Resend API to ${recipient}${ccList.length ? ` (CC: ${ccList.join(', ')})` : ''} (id: ${resendJson.id})`);
+          activityStore.logActivity({
+            type: 'email_sent',
+            title: 'E-mail Verzonden',
+            detail: `${type} · ${recipient}${ccList.length ? ` (CC: ${ccList.join(', ')})` : ''}`,
+            status: 'success',
+            metadata: { type, recipient, cc: ccList, subject, messageId: resendJson.id, provider: 'Resend API' },
+          }).catch(() => {});
+          return logEntry;
+        }
+
+        const resendDetail = resendJson?.message || `Resend HTTP ${resendRes.status}`;
+        const resendMsg =
+          resendRes.status === 403
+            ? `${resendDetail} (Controleer of het afzenderdomein geverifieerd is in Resend, of stel RESEND_FROM in.)`
+            : resendDetail;
+        providerErrors.push(`Resend: ${resendMsg}`);
+        console.error(`[EMAIL ERROR] Resend API rejected email to ${recipient}:`, resendMsg);
+      } catch (resendErr: any) {
+        const resendMsg = formatSingleLineError(resendErr);
+        providerErrors.push(`Resend: ${resendMsg}`);
+        console.error(`[EMAIL ERROR] Resend API error for ${recipient}:`, resendMsg);
       }
-
-      const resendRes = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${resendApiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payload),
-      });
-
-      const resendJson: any = await resendRes.json().catch(() => ({}));
-      if (resendRes.ok && resendJson?.id) {
-        logEntry.status = 'sent';
-        logEntry.messageId = resendJson.id;
-        logEntry.provider = 'Resend API';
-        console.log(`[EMAIL SUCCESS] Sent via Resend API to ${recipient}${ccList.length ? ` (CC: ${ccList.join(', ')})` : ''} (id: ${resendJson.id})`);
-        activityStore.logActivity({
-          type: 'email_sent',
-          title: 'E-mail Verzonden',
-          detail: `${type} · ${recipient}${ccList.length ? ` (CC: ${ccList.join(', ')})` : ''}`,
-          status: 'success',
-          metadata: { type, recipient, cc: ccList, subject, messageId: resendJson.id, provider: 'Resend API' },
-        }).catch(() => {});
-        return logEntry;
-      }
-
-      const resendDetail = resendJson?.message || `Resend HTTP ${resendRes.status}`;
-      const resendMsg =
-        resendRes.status === 403
-          ? `${resendDetail} (Controleer of het afzenderdomein geverifieerd is in Resend, of stel RESEND_FROM in.)`
-          : resendDetail;
-      providerErrors.push(`Resend: ${resendMsg}`);
-      console.error(`[EMAIL ERROR] Resend API rejected email to ${recipient}:`, resendMsg);
-    } catch (resendErr: any) {
-      const resendMsg = resendErr?.message || String(resendErr);
-      providerErrors.push(`Resend: ${resendMsg}`);
-      console.error(`[EMAIL ERROR] Resend API error for ${recipient}:`, resendMsg);
     }
   }
 
   // 2. Try configured SMTP server (Gmail / Google Workspace / custom SMTP)
   if (smtpCreds.smtpUser && smtpCreds.smtpPass) {
+    const isGmailHost = smtpCreds.smtpHost.toLowerCase().includes('gmail');
+    const smtpFromAddress = isGmailHost ? smtpCreds.smtpUser : effectiveSenderEmail;
     const maxAttempts = 2;
     let lastSmtpMsg = '';
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -584,7 +668,7 @@ export async function sendEmail(options: {
       try {
         const transporter = await getTransporter();
         const mailOptions: SendMailOptions = {
-          from: `"${SENDER_NAME}" <${effectiveSenderEmail}>`,
+          from: `"${SENDER_NAME}" <${smtpFromAddress}>`,
           to: recipient,
           ...(ccList.length > 0 ? { cc: ccList } : {}),
           replyTo: replyTo || effectiveSenderEmail,
@@ -597,6 +681,7 @@ export async function sendEmail(options: {
         const info = await transporter.sendMail(mailOptions);
         logEntry.status = 'sent';
         logEntry.messageId = info.messageId;
+        logEntry.sender = `"${SENDER_NAME}" <${smtpFromAddress}>`;
         logEntry.provider = activeProvider;
         console.log(`[EMAIL SUCCESS] Sent via ${activeProvider} to ${recipient}${ccList.length ? ` (CC: ${ccList.join(', ')})` : ''} (msgId: ${info.messageId})`);
 
@@ -610,8 +695,14 @@ export async function sendEmail(options: {
 
         return logEntry;
       } catch (err: any) {
-        lastSmtpMsg = err?.message || String(err);
-        console.error(`[EMAIL ERROR] SMTP attempt ${attempt}/${maxAttempts} failed for ${recipient}:`, lastSmtpMsg);
+        const rawErrMsg = formatSingleLineError(err);
+        if (isSmtpAuthError(err)) {
+          lastSmtpMsg = `${rawErrMsg} (Controleer of SMTP_USER overeenkomt met het Google-account waarvan het 16-tekens App-wachtwoord in SMTP_PASS is aangemaakt, en of 2-stapsverificatie aanstaat.)`;
+          console.error(`[EMAIL ERROR] SMTP authentication failed for ${recipient} (no retry):`, rawErrMsg);
+          break;
+        }
+        lastSmtpMsg = rawErrMsg;
+        console.error(`[EMAIL ERROR] SMTP attempt ${attempt}/${maxAttempts} failed for ${recipient}:`, rawErrMsg);
         if (attempt < maxAttempts) {
           await new Promise((r) => setTimeout(r, 500 * attempt));
         }
