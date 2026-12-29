@@ -1,7 +1,7 @@
 import "dotenv/config";
 import nodemailer from "nodemailer";
 import { activityStore } from "./activityStore";
-const DEFAULT_ADMIN_EMAIL = "maisonmilau@gmail.com";
+const DEFAULT_ADMIN_EMAIL = "info@maison-milau.be";
 const DEFAULT_ADMIN_CC = "michiels.laurent@yahoo.com";
 const WEBOWNER_EMAIL = (process.env.ADMIN_EMAIL || DEFAULT_ADMIN_EMAIL).replace(/^["']|["']$/g, "").split(",")[0].trim() || DEFAULT_ADMIN_EMAIL;
 const SENDER_EMAIL = (process.env.SENDER_EMAIL || process.env.SUPPORT_EMAIL || DEFAULT_ADMIN_EMAIL).replace(/^["']|["']$/g, "").trim();

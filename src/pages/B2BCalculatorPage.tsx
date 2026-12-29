@@ -77,8 +77,8 @@ export const B2BCalculatorPage: React.FC<B2BCalculatorPageProps> = ({ navigate }
                 +32 467 77 37 66
               </a>{' '}
               of mail naar{' '}
-              <a href="mailto:maisonmilau@gmail.com" className="text-amber-800 font-semibold underline">
-                maisonmilau@gmail.com
+              <a href="mailto:info@maison-milau.be" className="text-amber-800 font-semibold underline">
+                info@maison-milau.be
               </a>.
             </p>
           </div>

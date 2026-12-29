@@ -38,7 +38,7 @@ export const CONFIG: AppConfig = {
   loginUrl: '/account/login',
   registerUrl: '/account/register',
   apiBaseUrl: '/api',
-  supportEmail: 'maisonmilau@gmail.com',
+  supportEmail: 'info@maison-milau.be',
   whatsappNumber: '+32467773766',
   whatsappUrl: 'https://wa.me/32467773766',
   vatNumber: 'BE 1041.542.844',

@@ -90,7 +90,7 @@ const COMPANY_INFO = {
   country: 'België',
   vatNumber: 'BE 1041.542.844',
   rpr: 'RPR Dendermonde',
-  email: 'maisonmilau@gmail.com',
+  email: 'info@maison-milau.be',
   website: 'www.maison-milau.be',
   phone: '+32 467 77 37 66',
   iban: 'BE24 7370 1234 5678',

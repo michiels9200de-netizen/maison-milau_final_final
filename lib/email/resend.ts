@@ -53,12 +53,12 @@ function escapeHtml(input: unknown): string {
 export async function sendAdminB2BNotification(
   payload: AdminB2BNotificationPayload
 ): Promise<{ success: boolean; id?: string; simulated?: boolean; error?: string }> {
-  const adminEmail = stripQuotes(process.env.ADMIN_EMAIL || 'maisonmilau@gmail.com').split(',')[0].trim() || 'maisonmilau@gmail.com';
+  const adminEmail = stripQuotes(process.env.ADMIN_EMAIL || 'info@maison-milau.be').split(',')[0].trim() || 'info@maison-milau.be';
   const adminCc = stripQuotes(process.env.ADMIN_CC_EMAIL || 'michiels.laurent@yahoo.com')
     .split(',')
     .map((e) => stripQuotes(e))
     .filter((e) => e.includes('@') && e.toLowerCase() !== adminEmail.toLowerCase());
-  const fromEmail = stripQuotes(process.env.RESEND_FROM || process.env.SENDER_EMAIL || 'maisonmilau@gmail.com');
+  const fromEmail = stripQuotes(process.env.RESEND_FROM || process.env.SENDER_EMAIL || 'info@maison-milau.be');
   const siteUrl = stripQuotes(process.env.SITE_URL || process.env.APP_URL || 'https://www.maison-milau.be');
   const formattedDate = payload.createdAt
     ? new Date(payload.createdAt).toLocaleDateString('nl-BE', {
@@ -196,7 +196,7 @@ export async function sendAdminB2BNotification(
 export async function sendB2BApprovalEmail(
   payload: B2BApprovalEmailPayload
 ): Promise<{ success: boolean; id?: string; simulated?: boolean; error?: string }> {
-  const fromEmail = stripQuotes(process.env.RESEND_FROM || process.env.SENDER_EMAIL || 'maisonmilau@gmail.com');
+  const fromEmail = stripQuotes(process.env.RESEND_FROM || process.env.SENDER_EMAIL || 'info@maison-milau.be');
   const siteUrl = stripQuotes(process.env.SITE_URL || process.env.APP_URL || 'https://www.maison-milau.be');
   const loginUrl = `${siteUrl}/account/login`;
 
@@ -276,7 +276,7 @@ export async function sendB2BApprovalEmail(
             <td style="background-color: #fafaf9; border-top: 1px solid #e7e5e4; padding: 24px 36px; text-align: center;">
               <p style="font-size: 12px; font-weight: 600; color: #1c1917; margin: 0 0 4px 0;">Maison Milau Artisan Roastery</p>
               <p style="font-size: 11px; color: #a8a29e; margin: 0;">
-                Grote Markt · 9200 Dendermonde · België · maisonmilau@gmail.com
+                Grote Markt · 9200 Dendermonde · België · info@maison-milau.be
               </p>
             </td>
           </tr>

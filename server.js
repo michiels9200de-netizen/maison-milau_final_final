@@ -248,7 +248,7 @@ var ActivityStore = class {
 var activityStore = new ActivityStore();
 
 // server/emailService.js
-var DEFAULT_ADMIN_EMAIL = "maisonmilau@gmail.com";
+var DEFAULT_ADMIN_EMAIL = "info@maison-milau.be";
 var DEFAULT_ADMIN_CC = "michiels.laurent@yahoo.com";
 var WEBOWNER_EMAIL = (process.env.ADMIN_EMAIL || DEFAULT_ADMIN_EMAIL).replace(/^["']|["']$/g, "").split(",")[0].trim() || DEFAULT_ADMIN_EMAIL;
 var SENDER_EMAIL = (process.env.SENDER_EMAIL || process.env.SUPPORT_EMAIL || DEFAULT_ADMIN_EMAIL).replace(/^["']|["']$/g, "").trim();
@@ -1968,7 +1968,7 @@ var COMPANY_INFO = {
   country: "Belgi\xEB",
   vatNumber: "BE 1041.542.844",
   rpr: "RPR Dendermonde",
-  email: "maisonmilau@gmail.com",
+  email: "info@maison-milau.be",
   website: "www.maison-milau.be",
   phone: "+32 467 77 37 66",
   iban: "BE24 7370 1234 5678",
@@ -9375,7 +9375,7 @@ function generateCoffeeDossierPdf(dossier) {
     doc.fillColor(MUTED).fontSize(8).font("Helvetica-Oblique").text(dossier.additionalNotes, 40, certY + 102, { width: 515 });
   }
   doc.moveTo(40, 750).lineTo(555, 750).strokeColor(BORDER).stroke();
-  doc.fillColor(MUTED).fontSize(7.5).font("Helvetica").text("Maison Milau \xB7 Ambachtelijke Koffiebranderij \xB7 www.maison-milau.be \xB7 maisonmilau@gmail.com \xB7 Gecertificeerd Enkelvoudig Dossier", 40, 760);
+  doc.fillColor(MUTED).fontSize(7.5).font("Helvetica").text("Maison Milau \xB7 Ambachtelijke Koffiebranderij \xB7 www.maison-milau.be \xB7 info@maison-milau.be \xB7 Gecertificeerd Enkelvoudig Dossier", 40, 760);
   doc.fillColor(ACCENT).fontSize(7.5).font("Helvetica-Bold").text(`Dossier ID: ${dossier.id} \xB7 Laatst bijgewerkt: ${new Date(dossier.updatedAt || Date.now()).toLocaleDateString("nl-BE")}`, 40, 772);
   return doc;
 }
@@ -10109,7 +10109,7 @@ app.get("/api/config", (req, res) => {
     loginUrl: process.env.LOGIN_URL || "/account/login",
     registerUrl: process.env.REGISTER_URL || "/account/register",
     apiBaseUrl: process.env.API_BASE_URL || "/api",
-    supportEmail: process.env.SUPPORT_EMAIL || "maisonmilau@gmail.com",
+    supportEmail: process.env.SUPPORT_EMAIL || "info@maison-milau.be",
     vatNumber: "BE 1041.542.844",
     mollieAvailable: true,
     mollieMode: apiKey.startsWith("live_") ? "live" : apiKey.startsWith("test_") ? "test" : "simulation",
@@ -10211,7 +10211,7 @@ app.get("/api/mollie/payouts/status", async (req, res) => {
       profileId: profile?.id || "pfl_bXkNE5uroY",
       profileStatus: profile?.status || "verified",
       registeredWebsite: profile?.website || "https://www.maison-milau.be/",
-      email: profile?.email || "maisonmilau@gmail.com",
+      email: profile?.email || "info@maison-milau.be",
       phone: profile?.phone || "+32467773766"
     },
     payoutChecklist: [
@@ -13189,7 +13189,7 @@ Maison Milau Systeembeheer`
 });
 app.all("/api/admin/smtp/diagnostics", async (req, res) => {
   try {
-    const targetEmail = req.body?.email || req.query?.email?.toString() || "maisonmilau@gmail.com";
+    const targetEmail = req.body?.email || req.query?.email?.toString() || "info@maison-milau.be";
     const result = await performSmtpDiagnosticTest(targetEmail);
     const statusCode = result.authResult === "success" && result.deliveryStatus === "accepted" ? 200 : 502;
     res.status(statusCode).json({

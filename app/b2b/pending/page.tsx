@@ -44,7 +44,7 @@ export default function B2BPendingPage() {
             Terug naar Home
           </Link>
           <a
-            href="mailto:maisonmilau@gmail.com"
+            href="mailto:info@maison-milau.be"
             className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-800 hover:bg-amber-900 text-white font-medium text-xs transition-colors shadow-xs"
           >
             <Mail className="w-4 h-4" />

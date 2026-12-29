@@ -358,7 +358,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
 
           <div className="text-center pt-2 border-t border-stone-700">
             <p className="text-[11px] text-stone-500">
-              Webowner contact: <span className="text-stone-400">maisonmilau@gmail.com</span>
+              Webowner contact: <span className="text-stone-400">info@maison-milau.be</span>
             </p>
           </div>
         </div>
@@ -861,7 +861,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
               <div>
                 <h2 className="text-lg font-bold text-stone-900">E-mail Notificaties & Auto-Replies ({emails.length})</h2>
                 <p className="text-xs text-stone-500">
-                  Alle admin-meldingen naar <span className="font-semibold text-stone-800">{emailConfig?.adminEmail || 'maisonmilau@gmail.com'}</span>{' '}
+                  Alle admin-meldingen naar <span className="font-semibold text-stone-800">{emailConfig?.adminEmail || 'info@maison-milau.be'}</span>{' '}
                   met CC naar <span className="font-semibold text-stone-800">{emailConfig?.adminCc?.join(', ') || 'michiels.laurent@yahoo.com'}</span>.
                 </p>
               </div>
