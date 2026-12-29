@@ -34,12 +34,32 @@ export interface B2BApprovalEmailPayload {
  * 7. ADMIN NOTIFICATIE MAIL
  * Wordt verzonden naar process.env.ADMIN_EMAIL wanneer een B2B-klant zich registreert.
  */
+function stripQuotes(val: string): string {
+  const t = String(val || '').trim();
+  return (t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))
+    ? t.slice(1, -1).trim()
+    : t;
+}
+
+function escapeHtml(input: unknown): string {
+  return String(input ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export async function sendAdminB2BNotification(
   payload: AdminB2BNotificationPayload
 ): Promise<{ success: boolean; id?: string; simulated?: boolean; error?: string }> {
-  const adminEmail = process.env.ADMIN_EMAIL || 'maisonmilau@gmail.com';
-  const fromEmail = process.env.SENDER_EMAIL || 'onboarding@resend.dev';
-  const siteUrl = process.env.SITE_URL || process.env.APP_URL || 'https://www.maison-milau.be';
+  const adminEmail = stripQuotes(process.env.ADMIN_EMAIL || 'maisonmilau@gmail.com').split(',')[0].trim() || 'maisonmilau@gmail.com';
+  const adminCc = stripQuotes(process.env.ADMIN_CC_EMAIL || 'michiels.laurent@yahoo.com')
+    .split(',')
+    .map((e) => stripQuotes(e))
+    .filter((e) => e.includes('@') && e.toLowerCase() !== adminEmail.toLowerCase());
+  const fromEmail = stripQuotes(process.env.RESEND_FROM || process.env.SENDER_EMAIL || 'maisonmilau@gmail.com');
+  const siteUrl = stripQuotes(process.env.SITE_URL || process.env.APP_URL || 'https://www.maison-milau.be');
   const formattedDate = payload.createdAt
     ? new Date(payload.createdAt).toLocaleDateString('nl-BE', {
         day: '2-digit',
@@ -94,17 +114,17 @@ export async function sendAdminB2BNotification(
               <table width="100%" border="0" cellpadding="0" cellspacing="0" style="background-color: #fafaf9; border-radius: 12px; border: 1px solid #e7e5e4; margin-bottom: 28px;">
                 <tr>
                   <td style="padding: 14px 18px; border-bottom: 1px solid #e7e5e4; font-size: 13px; color: #78716c; width: 140px; font-weight: 600;">Bedrijf:</td>
-                  <td style="padding: 14px 18px; border-bottom: 1px solid #e7e5e4; font-size: 14px; color: #1c1917; font-weight: 600;">${payload.companyName || 'Niet opgegeven'}</td>
+                  <td style="padding: 14px 18px; border-bottom: 1px solid #e7e5e4; font-size: 14px; color: #1c1917; font-weight: 600;">${escapeHtml(payload.companyName || 'Niet opgegeven')}</td>
                 </tr>
                 <tr>
                   <td style="padding: 14px 18px; border-bottom: 1px solid #e7e5e4; font-size: 13px; color: #78716c; font-weight: 600;">Email:</td>
                   <td style="padding: 14px 18px; border-bottom: 1px solid #e7e5e4; font-size: 14px; color: #1c1917;">
-                    <a href="mailto:${payload.email}" style="color: #854d0e; text-decoration: none;">${payload.email}</a>
+                    <a href="mailto:${escapeHtml(payload.email)}" style="color: #854d0e; text-decoration: none;">${escapeHtml(payload.email)}</a>
                   </td>
                 </tr>
                 <tr>
                   <td style="padding: 14px 18px; border-bottom: 1px solid #e7e5e4; font-size: 13px; color: #78716c; font-weight: 600;">BTW Nummer:</td>
-                  <td style="padding: 14px 18px; border-bottom: 1px solid #e7e5e4; font-size: 14px; color: #1c1917; font-family: monospace;">${payload.vatNumber || 'Niet opgegeven'}</td>
+                  <td style="padding: 14px 18px; border-bottom: 1px solid #e7e5e4; font-size: 14px; color: #1c1917; font-family: monospace;">${escapeHtml(payload.vatNumber || 'Niet opgegeven')}</td>
                 </tr>
                 <tr>
                   <td style="padding: 14px 18px; font-size: 13px; color: #78716c; font-weight: 600;">Registratiedatum:</td>
@@ -158,6 +178,7 @@ export async function sendAdminB2BNotification(
     const data = await resend.emails.send({
       from: fromEmail,
       to: adminEmail,
+      ...(adminCc.length > 0 ? { cc: adminCc } : {}),
       subject: 'Nieuwe B2B aanvraag',
       html: htmlContent,
     });
@@ -175,11 +196,11 @@ export async function sendAdminB2BNotification(
 export async function sendB2BApprovalEmail(
   payload: B2BApprovalEmailPayload
 ): Promise<{ success: boolean; id?: string; simulated?: boolean; error?: string }> {
-  const fromEmail = process.env.SENDER_EMAIL || 'maisonmilau@gmail.com';
-  const siteUrl = process.env.SITE_URL || process.env.APP_URL || 'https://www.maison-milau.be';
+  const fromEmail = stripQuotes(process.env.RESEND_FROM || process.env.SENDER_EMAIL || 'maisonmilau@gmail.com');
+  const siteUrl = stripQuotes(process.env.SITE_URL || process.env.APP_URL || 'https://www.maison-milau.be');
   const loginUrl = `${siteUrl}/account/login`;
 
-  const customerGreeting = payload.customerName || (payload.companyName ? `vertegenwoordiger van ${payload.companyName}` : 'klant');
+  const customerGreeting = escapeHtml(payload.customerName || (payload.companyName ? `vertegenwoordiger van ${payload.companyName}` : 'klant'));
 
   const htmlContent = `
 <!DOCTYPE html>

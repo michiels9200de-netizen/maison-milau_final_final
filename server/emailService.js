@@ -3,9 +3,9 @@ import nodemailer from "nodemailer";
 import { activityStore } from "./activityStore";
 const DEFAULT_ADMIN_EMAIL = "maisonmilau@gmail.com";
 const DEFAULT_ADMIN_CC = "michiels.laurent@yahoo.com";
-const WEBOWNER_EMAIL = (process.env.ADMIN_EMAIL || DEFAULT_ADMIN_EMAIL).split(",")[0].trim() || DEFAULT_ADMIN_EMAIL;
-const SENDER_EMAIL = (process.env.SENDER_EMAIL || process.env.SUPPORT_EMAIL || DEFAULT_ADMIN_EMAIL).trim();
-const rawSenderName = process.env.SENDER_NAME;
+const WEBOWNER_EMAIL = (process.env.ADMIN_EMAIL || DEFAULT_ADMIN_EMAIL).replace(/^["']|["']$/g, "").split(",")[0].trim() || DEFAULT_ADMIN_EMAIL;
+const SENDER_EMAIL = (process.env.SENDER_EMAIL || process.env.SUPPORT_EMAIL || DEFAULT_ADMIN_EMAIL).replace(/^["']|["']$/g, "").trim();
+const rawSenderName = (process.env.SENDER_NAME || "").replace(/^["']|["']$/g, "").trim();
 const SENDER_NAME = (rawSenderName && rawSenderName !== "Maison Milai" ? rawSenderName : "Maison Milau").trim();
 const emailNotificationLogs = [
   {
@@ -67,18 +67,18 @@ function getSmtpCredentials() {
   return { smtpHost, smtpPort, smtpSecure, smtpUser, smtpPass };
 }
 function getPrimaryAdminEmail() {
-  const raw = process.env.ADMIN_EMAIL || DEFAULT_ADMIN_EMAIL;
-  const parsed = raw.split(",").map((e) => e.trim()).filter((e) => e.includes("@"));
+  const raw = stripEnvQuotes(process.env.ADMIN_EMAIL || DEFAULT_ADMIN_EMAIL);
+  const parsed = raw.split(",").map((e) => stripEnvQuotes(e)).filter((e) => e.includes("@"));
   return parsed[0] || DEFAULT_ADMIN_EMAIL;
 }
 function getAdminCcRecipients(excludeRecipient) {
   const primaryLower = (excludeRecipient || getPrimaryAdminEmail()).toLowerCase();
-  const envAdminExtras = (process.env.ADMIN_EMAIL || "").split(",").map((e) => e.trim()).filter((e) => e.includes("@"));
-  const envCcExtras = (process.env.ADMIN_CC_EMAIL || process.env.ADMIN_CC || "").split(",").map((e) => e.trim()).filter((e) => e.includes("@"));
+  const envAdminExtras = stripEnvQuotes(process.env.ADMIN_EMAIL || "").split(",").map((e) => stripEnvQuotes(e)).filter((e) => e.includes("@"));
+  const envCcExtras = stripEnvQuotes(process.env.ADMIN_CC_EMAIL || process.env.ADMIN_CC || "").split(",").map((e) => stripEnvQuotes(e)).filter((e) => e.includes("@"));
   const seen = /* @__PURE__ */ new Set([primaryLower]);
   const result = [];
   for (const candidate of [DEFAULT_ADMIN_CC, ...envCcExtras, ...envAdminExtras]) {
-    const clean = candidate.trim();
+    const clean = stripEnvQuotes(candidate);
     const key = clean.toLowerCase();
     if (clean.includes("@") && !seen.has(key)) {
       seen.add(key);
@@ -128,7 +128,7 @@ function formatSingleLineError(err) {
   return String(err?.message || err || "Onbekende fout").replace(/\s+/g, " ").trim();
 }
 function getResendFromConfig(fallbackSenderEmail) {
-  const explicitFrom = (process.env.RESEND_FROM || "").trim();
+  const explicitFrom = stripEnvQuotes(process.env.RESEND_FROM || "");
   const effectiveFrom = explicitFrom || `${SENDER_NAME} <${fallbackSenderEmail}>`;
   const domain = extractEmailDomain(effectiveFrom);
   const domainBlocked = !explicitFrom && Boolean(domain) && PUBLIC_WEBMAIL_DOMAINS.has(domain);
@@ -146,8 +146,10 @@ function getEmailConfigStatus() {
   const smtpConfigured = Boolean(smtp.smtpUser && smtp.smtpPass);
   const primaryAdmin = getPrimaryAdminEmail();
   const adminCc = getAdminCcRecipients(primaryAdmin);
-  const senderEmail = (process.env.SENDER_EMAIL || smtp.smtpUser || SENDER_EMAIL || DEFAULT_ADMIN_EMAIL).trim();
+  const senderEmail = stripEnvQuotes(process.env.SENDER_EMAIL || smtp.smtpUser || SENDER_EMAIL || DEFAULT_ADMIN_EMAIL);
   const resendFrom = getResendFromConfig(senderEmail);
+  const isGmailSmtp = smtp.smtpHost.toLowerCase().includes("gmail");
+  const smtpPassWarning = smtpConfigured && isGmailSmtp && smtp.smtpPass.length !== 16 ? `SMTP_PASS bevat ${smtp.smtpPass.length} tekens i.p.v. de vereiste 16 tekens voor een Google app-wachtwoord (4 groepjes van 4 letters).` : null;
   const maskedSmtpUser = smtp.smtpUser ? smtp.smtpUser.replace(/^(.{2})(.*)(@.*)$/, (_, a, b, c) => `${a}${"*".repeat(Math.min(b.length, 6))}${c}`) : null;
   return {
     configured: resendConfigured || smtpConfigured,
@@ -162,6 +164,7 @@ function getEmailConfigStatus() {
     smtpSecure: smtp.smtpSecure,
     smtpUserMasked: maskedSmtpUser,
     smtpPassLength: smtp.smtpPass.length,
+    smtpPassWarning,
     adminEmail: primaryAdmin,
     adminCc,
     senderEmail,
@@ -376,7 +379,7 @@ Maison Milau Systeembeheer`,
   }
 }
 async function auditEmailConfiguration() {
-  return performSmtpDiagnosticTest(WEBOWNER_EMAIL);
+  return performSmtpDiagnosticTest(getPrimaryAdminEmail());
 }
 function buildHtmlWrapper(title, preheader, contentHtml) {
   return `<!DOCTYPE html>
@@ -433,13 +436,15 @@ async function sendEmail(options) {
   );
   console.log(`[AUTH] EMAIL_ATTEMPT: Type=${type}, Recipient=${recipient}${ccList.length ? `, CC=${ccList.join(", ")}` : ""}`);
   const smtpCreds = getSmtpCredentials();
-  const effectiveSenderEmail = (process.env.SENDER_EMAIL || smtpCreds.smtpUser || SENDER_EMAIL || DEFAULT_ADMIN_EMAIL).trim();
+  const effectiveSenderEmail = stripEnvQuotes(
+    process.env.SENDER_EMAIL || smtpCreds.smtpUser || SENDER_EMAIL || DEFAULT_ADMIN_EMAIL
+  );
   const htmlBody = html || buildHtmlWrapper(
     escapeHtml(subject),
     escapeHtml(preview),
     `<pre style="font-family:inherit;white-space:pre-wrap;">${escapeHtml(text)}</pre>`
   );
-  const resendApiKey = (process.env.RESEND_API_KEY || "").trim();
+  const resendApiKey = stripEnvQuotes(process.env.RESEND_API_KEY || "");
   const resendFrom = getResendFromConfig(effectiveSenderEmail);
   const smtpReady = Boolean(smtpCreds.smtpUser && smtpCreds.smtpPass);
   const initialProvider = resendApiKey && !resendFrom.domainBlocked ? "Resend API" : smtpReady ? `SMTP (${smtpCreds.smtpHost}:${smtpCreds.smtpPort})` : activeProvider;

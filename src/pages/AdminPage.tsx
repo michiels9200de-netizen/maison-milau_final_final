@@ -904,12 +904,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
             {emailConfig && (
               <div
                 className={`p-3.5 rounded-xl border text-xs flex items-start gap-2.5 ${
-                  emailConfig.configured && (!emailConfig.resendFromDomainBlocked || emailConfig.smtpConfigured)
+                  emailConfig.configured && !emailConfig.smtpPassWarning && (!emailConfig.resendFromDomainBlocked || emailConfig.smtpConfigured)
                     ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
                     : 'bg-amber-50 border-amber-300 text-amber-950'
                 }`}
               >
-                {emailConfig.configured && (!emailConfig.resendFromDomainBlocked || emailConfig.smtpConfigured) ? (
+                {emailConfig.configured && !emailConfig.smtpPassWarning && (!emailConfig.resendFromDomainBlocked || emailConfig.smtpConfigured) ? (
                   <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                 ) : (
                   <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
@@ -925,6 +925,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
                       ? `Admin: ${emailConfig.adminEmail} · CC: ${emailConfig.adminCc?.join(', ') || 'geen'}${emailConfig.smtpUserMasked ? ` · SMTP: ${emailConfig.smtpUserMasked}` : ''}`
                       : emailConfig.missingMessage}
                   </div>
+                  {emailConfig.smtpPassWarning && (
+                    <div className="text-[11px] font-medium text-amber-900 pt-1">
+                      {emailConfig.smtpPassWarning}
+                    </div>
+                  )}
                   {emailConfig.resendFromWarning && (
                     <div className="text-[11px] text-amber-800 pt-1">
                       {emailConfig.resendFromWarning}
