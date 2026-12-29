@@ -662,10 +662,35 @@ export async function sendEmail(options: {
         }
 
         const resendDetail = resendJson?.message || `Resend HTTP ${resendRes.status}`;
-        const resendMsg =
+        let resendMsg =
           resendRes.status === 403
             ? `${resendDetail} (Controleer of het afzenderdomein geverifieerd is in Resend, of stel RESEND_FROM in.)`
             : resendDetail;
+        if (resendRes.status === 403) {
+          try {
+            const domainsRes = await fetch('https://api.resend.com/domains', {
+              headers: { Authorization: `Bearer ${resendApiKey}` },
+            });
+            if (domainsRes.ok) {
+              const domainsJson: any = await domainsRes.json().catch(() => ({}));
+              const list: Array<{ name?: string; status?: string }> = Array.isArray(domainsJson?.data)
+                ? domainsJson.data
+                : [];
+              if (list.length === 0) {
+                resendMsg += ' [Resend-account heeft 0 domeinen — controleer of RESEND_API_KEY bij het juiste account hoort.]';
+              } else {
+                const summary = list
+                  .map((d) => `${d.name || 'onbekend'} (${d.status || 'onbekend'})`)
+                  .join(', ');
+                resendMsg += ` [Domeinen in dit Resend-account: ${summary}]`;
+              }
+            } else {
+              resendMsg += ` [RESEND_FROM gebruikt domein "${resendFrom.domain || 'onbekend'}"; domeinenlijst niet leesbaar (HTTP ${domainsRes.status}).]`;
+            }
+          } catch {
+            // Keep primary Resend error intact if diagnostic lookup fails
+          }
+        }
         providerErrors.push(`Resend: ${resendMsg}`);
         console.error(`[EMAIL ERROR] Resend API rejected email to ${recipient}:`, resendMsg);
       } catch (resendErr: any) {
