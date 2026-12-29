@@ -79,8 +79,8 @@ export default function B2BCalculatorRoutePage() {
                 +32 467 77 37 66
               </a>{' '}
               of mail naar{' '}
-              <a href="mailto:laurent.michiels66@gmail.com" className="text-amber-800 font-semibold underline">
-                laurent.michiels66@gmail.com
+              <a href="mailto:maisonmilau@gmail.com" className="text-amber-800 font-semibold underline">
+                maisonmilau@gmail.com
               </a>.
             </p>
           </div>

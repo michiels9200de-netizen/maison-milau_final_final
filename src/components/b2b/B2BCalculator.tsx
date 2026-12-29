@@ -259,7 +259,7 @@ export const B2BCalculator: React.FC<B2BCalculatorProps> = ({ navigate, classNam
                 : serverStatus === 'pending'
                 ? `Hartelijk dank voor uw registratie! Uw B2B-aanvraag voor ${user?.companyName || 'uw onderneming'} wordt momenteel gecontroleerd door onze binnendienst. Zodra uw btw-nummer geverifieerd is, heeft u direct toegang tot alle calculatortarieven en bestelmogelijkheden.`
                 : serverStatus === 'rejected'
-                ? 'Uw zakelijke aanvraag kon niet automatisch worden verwerkt. Neem gerust contact op met onze binnendienst via laurent.michiels66@gmail.com voor persoonlijk advies.'
+                ? 'Uw zakelijke aanvraag kon niet automatisch worden verwerkt. Neem gerust contact op met onze binnendienst via maisonmilau@gmail.com voor persoonlijk advies.'
                 : 'Met onze interactieve B2B calculator ontdekt u in een handomdraai het ideale koffievolume, aantrekkelijke staffelkortingen en machine-opties voor uw kantoor, horecazaak of onderneming. Log in met uw zakelijk account of registreer u direct als B2B-klant om uw berekening te starten.'}
             </p>
           </div>

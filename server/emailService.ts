@@ -21,7 +21,7 @@ export interface EmailLogEntry {
   sentAt: string;
 }
 
-export const DEFAULT_ADMIN_EMAIL = 'laurent.michiels66@gmail.com';
+export const DEFAULT_ADMIN_EMAIL = 'maisonmilau@gmail.com';
 export const DEFAULT_ADMIN_CC = 'michiels.laurent@yahoo.com';
 export const WEBOWNER_EMAIL = (process.env.ADMIN_EMAIL || DEFAULT_ADMIN_EMAIL).split(',')[0].trim() || DEFAULT_ADMIN_EMAIL;
 export const SENDER_EMAIL = (process.env.SENDER_EMAIL || process.env.SUPPORT_EMAIL || DEFAULT_ADMIN_EMAIL).trim();
@@ -758,7 +758,7 @@ export async function sendContactFormEmails(data: {
   console.log(`[CONTACT WORKFLOW AUDIT] Customer Recipient: "${data.customerEmail}"`);
   console.log(`[CONTACT WORKFLOW AUDIT] ---------------------------------------------`);
 
-  // 1. Email to Administrator (laurent.michiels66@gmail.com)
+  // 1. Email to Administrator (maisonmilau@gmail.com)
   const adminSubject = `[Nieuw Contactbericht #${ticketRef}] ${data.subject} · ${data.customerName}`;
   const adminText = `Beste Laurent,
 
@@ -1732,7 +1732,7 @@ Laurent Michiels · Maison Milau`;
     html: customerHtml,
   });
 
-  // Admin Notification (laurent.michiels66@gmail.com + CC michiels.laurent@yahoo.com)
+  // Admin Notification (maisonmilau@gmail.com + CC michiels.laurent@yahoo.com)
   const adminSubject = `[Nieuwe Afspraak] ${typeLabel} met ${apt.customerName} (${apt.date})`;
   const adminText = `Beste Laurent,
 

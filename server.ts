@@ -797,7 +797,7 @@ app.get('/api/config', (req: Request, res: Response) => {
     loginUrl: process.env.LOGIN_URL || '/account/login',
     registerUrl: process.env.REGISTER_URL || '/account/register',
     apiBaseUrl: process.env.API_BASE_URL || '/api',
-    supportEmail: process.env.SUPPORT_EMAIL || 'laurent.michiels66@gmail.com',
+    supportEmail: process.env.SUPPORT_EMAIL || 'maisonmilau@gmail.com',
     vatNumber: 'BE 1041.542.844',
     mollieAvailable: true,
     mollieMode: apiKey.startsWith('live_') ? 'live' : apiKey.startsWith('test_') ? 'test' : 'simulation',
@@ -921,7 +921,7 @@ app.get('/api/mollie/payouts/status', async (req: Request, res: Response) => {
       profileId: profile?.id || 'pfl_bXkNE5uroY',
       profileStatus: profile?.status || 'verified',
       registeredWebsite: profile?.website || 'https://www.maison-milau.be/',
-      email: profile?.email || 'laurent.michiels66@gmail.com',
+      email: profile?.email || 'maisonmilau@gmail.com',
       phone: profile?.phone || '+32467773766',
     },
     payoutChecklist: [
@@ -2944,7 +2944,7 @@ app.post('/api/appointments', async (req: Request, res: Response) => {
   };
   appointments.unshift(appointment);
 
-  // Send live email confirmations to visitor and admin (laurent.michiels66@gmail.com + CC michiels.laurent@yahoo.com)
+  // Send live email confirmations to visitor and admin (maisonmilau@gmail.com + CC michiels.laurent@yahoo.com)
   let emailStatus = {
     customerSent: false,
     adminSent: false,
@@ -3015,7 +3015,7 @@ app.post('/api/support-ticket', async (req: Request, res: Response) => {
   };
   supportTickets.unshift(ticket);
 
-  // Dispatch contact inquiry to admin (laurent.michiels66@gmail.com) and auto-reply to customer
+  // Dispatch contact inquiry to admin (maisonmilau@gmail.com) and auto-reply to customer
   try {
     await sendContactFormEmails({
       customerName,
@@ -4541,7 +4541,7 @@ app.post('/api/admin/emails/test', async (req: Request, res: Response) => {
 // Dedicated Real-time SMTP Diagnostics & Verification Endpoint
 app.all('/api/admin/smtp/diagnostics', async (req: Request, res: Response) => {
   try {
-    const targetEmail = req.body?.email || req.query?.email?.toString() || 'laurent.michiels66@gmail.com';
+    const targetEmail = req.body?.email || req.query?.email?.toString() || 'maisonmilau@gmail.com';
     const result = await performSmtpDiagnosticTest(targetEmail);
     const statusCode = result.authResult === 'success' && result.deliveryStatus === 'accepted' ? 200 : 502;
     res.status(statusCode).json({

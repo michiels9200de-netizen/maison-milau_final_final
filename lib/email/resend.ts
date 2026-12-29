@@ -37,7 +37,7 @@ export interface B2BApprovalEmailPayload {
 export async function sendAdminB2BNotification(
   payload: AdminB2BNotificationPayload
 ): Promise<{ success: boolean; id?: string; simulated?: boolean; error?: string }> {
-  const adminEmail = process.env.ADMIN_EMAIL || 'laurent.michiels66@gmail.com';
+  const adminEmail = process.env.ADMIN_EMAIL || 'maisonmilau@gmail.com';
   const fromEmail = process.env.SENDER_EMAIL || 'onboarding@resend.dev';
   const siteUrl = process.env.SITE_URL || process.env.APP_URL || 'https://www.maison-milau.be';
   const formattedDate = payload.createdAt
@@ -175,7 +175,7 @@ export async function sendAdminB2BNotification(
 export async function sendB2BApprovalEmail(
   payload: B2BApprovalEmailPayload
 ): Promise<{ success: boolean; id?: string; simulated?: boolean; error?: string }> {
-  const fromEmail = process.env.SENDER_EMAIL || 'laurent.michiels66@gmail.com';
+  const fromEmail = process.env.SENDER_EMAIL || 'maisonmilau@gmail.com';
   const siteUrl = process.env.SITE_URL || process.env.APP_URL || 'https://www.maison-milau.be';
   const loginUrl = `${siteUrl}/account/login`;
 
@@ -255,7 +255,7 @@ export async function sendB2BApprovalEmail(
             <td style="background-color: #fafaf9; border-top: 1px solid #e7e5e4; padding: 24px 36px; text-align: center;">
               <p style="font-size: 12px; font-weight: 600; color: #1c1917; margin: 0 0 4px 0;">Maison Milau Artisan Roastery</p>
               <p style="font-size: 11px; color: #a8a29e; margin: 0;">
-                Grote Markt · 9200 Dendermonde · België · laurent.michiels66@gmail.com
+                Grote Markt · 9200 Dendermonde · België · maisonmilau@gmail.com
               </p>
             </td>
           </tr>

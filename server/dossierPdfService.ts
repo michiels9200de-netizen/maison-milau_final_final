@@ -173,7 +173,7 @@ export function generateCoffeeDossierPdf(dossier: CoffeeDossier): PDFKit.PDFDocu
   doc.fillColor(MUTED)
      .fontSize(7.5)
      .font('Helvetica')
-     .text('Maison Milau · Ambachtelijke Koffiebranderij · www.maison-milau.be · laurent.michiels66@gmail.com · Gecertificeerd Enkelvoudig Dossier', 40, 760);
+     .text('Maison Milau · Ambachtelijke Koffiebranderij · www.maison-milau.be · maisonmilau@gmail.com · Gecertificeerd Enkelvoudig Dossier', 40, 760);
 
   doc.fillColor(ACCENT)
      .fontSize(7.5)
