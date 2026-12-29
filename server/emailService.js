@@ -46,14 +46,24 @@ function resetTransporterCache() {
 function hasResendConfig() {
   return Boolean((process.env.RESEND_API_KEY || "").trim());
 }
+function stripEnvQuotes(val) {
+  const trimmed = String(val || "").trim();
+  if (trimmed.startsWith('"') && trimmed.endsWith('"') || trimmed.startsWith("'") && trimmed.endsWith("'")) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
 function getSmtpCredentials() {
-  const smtpHost = (process.env.SMTP_HOST || process.env.SMTP_SERVER || "smtp.gmail.com").trim();
+  const smtpHost = stripEnvQuotes(process.env.SMTP_HOST || process.env.SMTP_SERVER || "smtp.gmail.com");
   const smtpPort = Number(process.env.SMTP_PORT) || 465;
-  const smtpSecure = process.env.SMTP_SECURE !== void 0 ? process.env.SMTP_SECURE === "true" : smtpPort === 465;
-  const rawUser = process.env.SMTP_USER || process.env.EMAIL_USER || process.env.GMAIL_USER || "";
-  const smtpUser = rawUser.replace(/^SMTP_USER\s*[:=]?\s*/i, "").trim();
-  const rawPass = (process.env.SMTP_PASS || process.env.EMAIL_PASS || process.env.GMAIL_APP_PASSWORD || process.env.GMAIL_PASS || "").trim();
-  const smtpPass = smtpHost.toLowerCase().includes("gmail") ? rawPass.replace(/\s+/g, "") : rawPass;
+  const smtpSecure = process.env.SMTP_SECURE !== void 0 ? stripEnvQuotes(process.env.SMTP_SECURE) === "true" : smtpPort === 465;
+  const rawUser = stripEnvQuotes(process.env.SMTP_USER || process.env.EMAIL_USER || process.env.GMAIL_USER || "");
+  const smtpUser = stripEnvQuotes(rawUser.replace(/^SMTP_USER\s*[:=]?\s*/i, ""));
+  const rawPass = stripEnvQuotes(
+    process.env.SMTP_PASS || process.env.EMAIL_PASS || process.env.GMAIL_APP_PASSWORD || process.env.GMAIL_PASS || ""
+  );
+  const cleanedPass = stripEnvQuotes(rawPass.replace(/^(SMTP_PASS|EMAIL_PASS|GMAIL_APP_PASSWORD|GMAIL_PASS)\s*[:=]\s*/i, ""));
+  const smtpPass = smtpHost.toLowerCase().includes("gmail") ? cleanedPass.replace(/\s+/g, "") : cleanedPass;
   return { smtpHost, smtpPort, smtpSecure, smtpUser, smtpPass };
 }
 function getPrimaryAdminEmail() {
@@ -151,6 +161,7 @@ function getEmailConfigStatus() {
     smtpPort: smtp.smtpPort,
     smtpSecure: smtp.smtpSecure,
     smtpUserMasked: maskedSmtpUser,
+    smtpPassLength: smtp.smtpPass.length,
     adminEmail: primaryAdmin,
     adminCc,
     senderEmail,

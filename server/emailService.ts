@@ -78,26 +78,38 @@ export function hasResendConfig(): boolean {
   return Boolean((process.env.RESEND_API_KEY || '').trim());
 }
 
+function stripEnvQuotes(val: string): string {
+  const trimmed = String(val || '').trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
 export function getSmtpCredentials() {
-  const smtpHost = (process.env.SMTP_HOST || process.env.SMTP_SERVER || 'smtp.gmail.com').trim();
+  const smtpHost = stripEnvQuotes(process.env.SMTP_HOST || process.env.SMTP_SERVER || 'smtp.gmail.com');
   const smtpPort = Number(process.env.SMTP_PORT) || 465;
   const smtpSecure =
     process.env.SMTP_SECURE !== undefined
-      ? process.env.SMTP_SECURE === 'true'
+      ? stripEnvQuotes(process.env.SMTP_SECURE) === 'true'
       : smtpPort === 465;
-  const rawUser = process.env.SMTP_USER || process.env.EMAIL_USER || process.env.GMAIL_USER || '';
-  const smtpUser = rawUser.replace(/^SMTP_USER\s*[:=]?\s*/i, '').trim();
-  const rawPass = (
+  const rawUser = stripEnvQuotes(process.env.SMTP_USER || process.env.EMAIL_USER || process.env.GMAIL_USER || '');
+  const smtpUser = stripEnvQuotes(rawUser.replace(/^SMTP_USER\s*[:=]?\s*/i, ''));
+  const rawPass = stripEnvQuotes(
     process.env.SMTP_PASS ||
     process.env.EMAIL_PASS ||
     process.env.GMAIL_APP_PASSWORD ||
     process.env.GMAIL_PASS ||
     ''
-  ).trim();
+  );
+  const cleanedPass = stripEnvQuotes(rawPass.replace(/^(SMTP_PASS|EMAIL_PASS|GMAIL_APP_PASSWORD|GMAIL_PASS)\s*[:=]\s*/i, ''));
   // Google displays 16-character App Passwords with spaces (e.g. "abcd efgh ijkl mnop"); strip whitespace for Gmail SMTP.
   const smtpPass = smtpHost.toLowerCase().includes('gmail')
-    ? rawPass.replace(/\s+/g, '')
-    : rawPass;
+    ? cleanedPass.replace(/\s+/g, '')
+    : cleanedPass;
   return { smtpHost, smtpPort, smtpSecure, smtpUser, smtpPass };
 }
 
@@ -232,6 +244,7 @@ export function getEmailConfigStatus() {
     smtpPort: smtp.smtpPort,
     smtpSecure: smtp.smtpSecure,
     smtpUserMasked: maskedSmtpUser,
+    smtpPassLength: smtp.smtpPass.length,
     adminEmail: primaryAdmin,
     adminCc,
     senderEmail,
