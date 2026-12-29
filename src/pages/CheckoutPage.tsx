@@ -551,7 +551,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
               <span>
                 Uw bestelling en betaling zijn veilig geregistreerd, maar het verzenden van de bevestigingsmail naar{' '}
                 <strong className="font-semibold">{orderComplete.customerEmail}</strong> liep tijdelijk vertraging op. Noteer uw ordernummer of mail ons gerust via{' '}
-                <strong className="font-semibold">maisonmilau@gmail.com</strong>.
+                <strong className="font-semibold">laurent.michiels66@gmail.com</strong>.
               </span>
             </div>
           ) : (
