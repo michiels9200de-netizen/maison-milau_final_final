@@ -81,28 +81,32 @@ export const FAQPage: React.FC<FAQPageProps> = ({ navigate }) => {
         },
       ],
     },
-    {
-      id: 'events',
-      category: '3. Evenementen & Verhuur (Milau at Events)',
-      intro: 'Mobiele barista-bars, espressomachines en dry-hire verhuur voor feesten en beurzen.',
-      questions: [
-        {
-          q: 'Welke verhuurpakketten bieden jullie aan voor evenementen?',
-          a: 'We bieden complete "Dry-Hire" pakketten: een selectie van je favoriete koffie gecombineerd met een compacte koffiemachine voor een intiem tuinfeest of verjaardag tot een professioneel volautomatisch espressomachine voor huwelijken en grotere bedrijfsfeesten.',
-          link: '/events',
-          linkText: 'Ontdek verhuurpakketten op Milau at Events',
-        },
-        {
-          q: 'Kunnen we ook een professionele barista inhuren op locatie?',
-          a: 'Ja, voor beurzen, bedrijfsevenementen en festivals kunnen we een complete mobiele koffiebar inclusief SCA-gecertificeerde barista verzorgen.',
-          link: '/events#event-form',
-          linkText: 'Vraag Barista Formule aan',
-        },
-      ],
-    },
+    ...(CONFIG.features.showEventsSection
+      ? [
+          {
+            id: 'events',
+            category: '3. Evenementen & Verhuur (Milau at Events)',
+            intro: 'Mobiele barista-bars, espressomachines en dry-hire verhuur voor feesten en beurzen.',
+            questions: [
+              {
+                q: 'Welke verhuurpakketten bieden jullie aan voor evenementen?',
+                a: 'We bieden complete "Dry-Hire" pakketten: een selectie van je favoriete koffie gecombineerd met een compacte koffiemachine voor een intiem tuinfeest of verjaardag tot een professioneel volautomatisch espressomachine voor huwelijken en grotere bedrijfsfeesten.',
+                link: '/events',
+                linkText: 'Ontdek verhuurpakketten op Milau at Events',
+              },
+              {
+                q: 'Kunnen we ook een professionele barista inhuren op locatie?',
+                a: 'Ja, voor beurzen, bedrijfsevenementen en festivals kunnen we een complete mobiele koffiebar inclusief SCA-gecertificeerde barista verzorgen.',
+                link: '/events#event-form',
+                linkText: 'Vraag Barista Formule aan',
+              },
+            ],
+          },
+        ]
+      : []),
     {
       id: 'branderij',
-      category: '4. Onze Branderij & Kwaliteit (Herkomst & Versheid)',
+      category: `${CONFIG.features.showEventsSection ? '4' : '3'}. Onze Branderij & Kwaliteit (Herkomst & Versheid)`,
       intro: 'Onze filosofie, het ambachtelijk branden in Oudegem en onze kwaliteitsnormen.',
       questions: [
         {

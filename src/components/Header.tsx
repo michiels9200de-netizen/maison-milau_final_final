@@ -126,14 +126,16 @@ export const Header: React.FC<HeaderProps> = ({ currentPath, navigate }) => {
           >
             {t('nav.office_hospitality')}
           </button>
-          <button
-            onClick={() => handleNavClick('/events')}
-            className={`hover:text-stone-900 transition-colors ${
-              currentPath === '/events' ? 'text-amber-900 font-semibold underline underline-offset-4' : ''
-            }`}
-          >
-            {t('nav.events')}
-          </button>
+          {CONFIG.features.showEventsSection && (
+            <button
+              onClick={() => handleNavClick('/events')}
+              className={`hover:text-stone-900 transition-colors ${
+                currentPath === '/events' ? 'text-amber-900 font-semibold underline underline-offset-4' : ''
+              }`}
+            >
+              {t('nav.events')}
+            </button>
+          )}
           <button
             onClick={() => handleNavClick('/faq')}
             className={`hover:text-stone-900 transition-colors ${
@@ -455,13 +457,15 @@ export const Header: React.FC<HeaderProps> = ({ currentPath, navigate }) => {
             </button>
 
             {/* Events */}
-            <button
-              onClick={() => handleNavClick('/events')}
-              className="w-full text-left py-2 text-base font-semibold text-stone-900 flex items-center justify-between border-b border-stone-200"
-            >
-              <span>{t('nav.events')}</span>
-              <ChevronRight className="w-5 h-5 text-stone-500" />
-            </button>
+            {CONFIG.features.showEventsSection && (
+              <button
+                onClick={() => handleNavClick('/events')}
+                className="w-full text-left py-2 text-base font-semibold text-stone-900 flex items-center justify-between border-b border-stone-200"
+              >
+                <span>{t('nav.events')}</span>
+                <ChevronRight className="w-5 h-5 text-stone-500" />
+              </button>
+            )}
 
             {/* FAQ */}
             <button

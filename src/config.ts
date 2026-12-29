@@ -31,6 +31,9 @@ export interface AppConfig {
     provider: string; // 'database' | 'google' | 'firebase' | 'clerk' | 'auth0' | 'entra' | 'supabase'
     googleClientId: string;
   };
+  features: {
+    showEventsSection: boolean;
+  };
 }
 
 export const CONFIG: AppConfig = {
@@ -68,5 +71,8 @@ export const CONFIG: AppConfig = {
   auth: {
     provider: 'database',
     googleClientId: '',
+  },
+  features: {
+    showEventsSection: true,
   },
 };

@@ -13,6 +13,7 @@ import { B2BPage } from './pages/B2BPage';
 import { B2BCalculatorPage } from './pages/B2BCalculatorPage';
 import { EventsPage } from './pages/EventsPage';
 import { AboutPage } from './pages/AboutPage';
+import { CONFIG } from './config';
 import { FAQPage } from './pages/FAQPage';
 import { AppointmentPage } from './pages/AppointmentPage';
 import { CheckoutPage } from './pages/CheckoutPage';
@@ -105,7 +106,11 @@ export default function App() {
         return <B2BCalculatorPage navigate={navigate} />;
       case '/events':
       case '/barista':
-        return <EventsPage navigate={navigate} />;
+        return CONFIG.features.showEventsSection ? (
+          <EventsPage navigate={navigate} />
+        ) : (
+          <HomePage navigate={navigate} />
+        );
       case '/over-ons':
         return <AboutPage navigate={navigate} />;
       case '/faq':

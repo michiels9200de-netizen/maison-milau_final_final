@@ -8,6 +8,7 @@ import {
   Calendar,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { CONFIG } from '../config';
 import coffeeBeansHeroBg from '../assets/images/coffee_beans_hero_bg.jpg';
 
 interface HomePageProps {
@@ -115,13 +116,15 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
                   <span>{t('hero.office_hospitality')}</span>
                 </button>
 
-                <button
-                  id="btn-hero-events"
-                  onClick={() => navigate('/events')}
-                  className="inline-flex items-center gap-1.5 bg-stone-900/85 hover:bg-stone-800 text-stone-200 hover:text-white px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors border border-stone-700/80 backdrop-blur-xs"
-                >
-                  <span>{t('hero.events_barista')}</span>
-                </button>
+                {CONFIG.features.showEventsSection && (
+                  <button
+                    id="btn-hero-events"
+                    onClick={() => navigate('/events')}
+                    className="inline-flex items-center gap-1.5 bg-stone-900/85 hover:bg-stone-800 text-stone-200 hover:text-white px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors border border-stone-700/80 backdrop-blur-xs"
+                  >
+                    <span>{t('hero.events_barista')}</span>
+                  </button>
+                )}
 
                 <button
                   id="btn-hero-planner"
@@ -176,12 +179,18 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
                     Klaar om het verschil van ambachtelijke branding te proeven?
                   </h3>
                   <p className="text-xs sm:text-sm text-stone-300 mt-1.5 leading-relaxed">
-                    Kies uw gewenste vertrekpunt: ontdek onze 7 Single Origin koffies, bekijk zakelijke oplossingen, vraag barista-catering aan of ontmoet ons atelier.
+                    {CONFIG.features.showEventsSection
+                      ? 'Kies uw gewenste vertrekpunt: ontdek onze 7 Single Origin koffies, bekijk zakelijke oplossingen, vraag barista-catering aan of ontmoet ons atelier.'
+                      : 'Kies uw gewenste vertrekpunt: ontdek onze 7 Single Origin koffies, bekijk zakelijke oplossingen of ontmoet ons atelier.'}
                   </p>
                 </div>
 
-                {/* 4 Natural Exploration Cards */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 shrink-0">
+                {/* Natural Exploration Cards */}
+                <div
+                  className={`grid grid-cols-2 ${
+                    CONFIG.features.showEventsSection ? 'sm:grid-cols-4' : 'sm:grid-cols-3'
+                  } gap-2.5 sm:gap-3 shrink-0`}
+                >
                   {/* Webshop */}
                   <button
                     id="cta-beloften-webshop"
@@ -207,16 +216,18 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
                   </button>
 
                   {/* Events & Barista */}
-                  <button
-                    id="cta-beloften-events"
-                    onClick={() => navigate('/events')}
-                    className="flex flex-col items-center justify-center p-3 sm:p-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-stone-100 hover:text-white transition-all text-center group cursor-pointer"
-                    title="Evenementen, mobiele barista en verhuur"
-                  >
-                    <Calendar className="w-5 h-5 text-amber-400 mb-1.5 group-hover:scale-110 transition-transform" />
-                    <span className="text-xs font-semibold leading-tight">Events & Barista</span>
-                    <span className="text-[10px] text-stone-400 mt-0.5">Mobiele Bar & Verhuur</span>
-                  </button>
+                  {CONFIG.features.showEventsSection && (
+                    <button
+                      id="cta-beloften-events"
+                      onClick={() => navigate('/events')}
+                      className="flex flex-col items-center justify-center p-3 sm:p-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-stone-100 hover:text-white transition-all text-center group cursor-pointer"
+                      title="Evenementen, mobiele barista en verhuur"
+                    >
+                      <Calendar className="w-5 h-5 text-amber-400 mb-1.5 group-hover:scale-110 transition-transform" />
+                      <span className="text-xs font-semibold leading-tight">Events & Barista</span>
+                      <span className="text-[10px] text-stone-400 mt-0.5">Mobiele Bar & Verhuur</span>
+                    </button>
+                  )}
 
                   {/* Over Ons */}
                   <button

@@ -240,14 +240,16 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
                   {t('nav.office_hospitality')}
                 </button>
               </li>
-              <li>
-                <button
-                  onClick={() => navigate('/events')}
-                  className="hover:text-stone-100 transition-colors"
-                >
-                  {t('nav.events')}
-                </button>
-              </li>
+              {CONFIG.features.showEventsSection && (
+                <li>
+                  <button
+                    onClick={() => navigate('/events')}
+                    className="hover:text-stone-100 transition-colors"
+                  >
+                    {t('nav.events')}
+                  </button>
+                </li>
+              )}
               <li>
                 <button
                   onClick={() => navigate('/faq')}
