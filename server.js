@@ -13989,7 +13989,6 @@ var servePublicSeoFile = (filename, contentType) => (req, res) => {
   res.setHeader("Cache-Control", "public, max-age=3600");
   return res.sendFile(existing);
 };
-app.get("/google2a693f1cb06d3af2.html", servePublicSeoFile("google2a693f1cb06d3af2.html", "text/html; charset=utf-8"));
 app.get("/sitemap.xml", servePublicSeoFile("sitemap.xml", "application/xml; charset=utf-8"));
 app.get("/robots.txt", servePublicSeoFile("robots.txt", "text/plain; charset=utf-8"));
 var server_default = app;
