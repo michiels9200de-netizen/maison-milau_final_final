@@ -43,6 +43,7 @@ import { procurementStore } from './server/procurementStore.js';
 import { dossierStore } from './server/dossierStore.js';
 import { orderStore, OrderRecord, InvoiceRecord } from './server/orderStore.js';
 import { activityStore } from './server/activityStore.js';
+import { visitorStore } from './server/visitorStore.js';
 import { promotionStore } from './server/promotionStore.js';
 import { generateCoffeeDossierPdf } from './server/dossierPdfService.js';
 import {
@@ -4485,7 +4486,52 @@ app.get('/api/admin/export/orders.csv', (req: Request, res: Response) => {
   res.status(200).send('\uFEFF' + csvContent); // Include UTF-8 BOM for Excel
 });
 
-// 14. Email Notifications Log, Diagnostics & Test Ping
+// 14. Privacy-Friendly Website Visitor Analytics
+app.post('/api/analytics/visit', async (req: Request, res: Response) => {
+  try {
+    const rawPath = req.body?.path;
+    const rawVisitorId = typeof req.body?.visitorId === 'string' ? req.body.visitorId.trim().slice(0, 80) : '';
+    const forwardedIp = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '')
+      .split(',')[0]
+      .trim();
+    const userAgent = String(req.headers['user-agent'] || '');
+    const visitorKey = rawVisitorId || `${forwardedIp}|${userAgent}`;
+
+    await visitorStore.recordVisit({
+      rawPath,
+      visitorKey,
+      userAgent,
+    });
+    res.json({ success: true });
+  } catch {
+    res.json({ success: false });
+  }
+});
+
+app.get('/api/admin/visitors', async (req: Request, res: Response) => {
+  try {
+    const user = await getAuthenticatedUserAsync(req);
+    const isAdmin =
+      user &&
+      (user.role === 'store_admin' ||
+        user.role === 'admin' ||
+        String(user.email || '').toLowerCase() === 'admin@maison-milau.be');
+
+    if (!isAdmin) {
+      return res.status(401).json({
+        success: false,
+        error: 'Beheerderstoegang vereist om bezoekersstatistieken te bekijken.',
+      });
+    }
+
+    const stats = await visitorStore.getStats();
+    res.json({ success: true, data: stats });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Kon bezoekersstatistieken niet laden.' });
+  }
+});
+
+// 15. Email Notifications Log, Diagnostics & Test Ping
 app.get('/api/admin/emails/status', (req: Request, res: Response) => {
   res.json({ success: true, data: getEmailConfigStatus() });
 });

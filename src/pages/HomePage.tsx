@@ -77,11 +77,6 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-8 items-center">
             {/* Left: Hero Copy */}
             <div className="lg:col-span-7 max-w-2xl">
-              <div className="text-[11px] font-semibold uppercase tracking-widest text-amber-400 mb-2 flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                <span>{t('hero.badge')}</span>
-              </div>
-
               <div className="inline-flex items-center gap-2 bg-emerald-950/75 border border-emerald-500/40 text-emerald-200 px-3 py-1 rounded-full text-xs font-medium mb-3 backdrop-blur-xs">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
                 <span>Online bestellingen zijn nu geopend</span>

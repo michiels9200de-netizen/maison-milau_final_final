@@ -1,7 +1,7 @@
 // server.ts
 import express from "express";
-import path6 from "path";
-import fs6 from "fs";
+import path7 from "path";
+import fs7 from "fs";
 import dotenv from "dotenv";
 import { createMollieClient } from "@mollie/api-client";
 
@@ -1953,7 +1953,7 @@ Laurent Michiels \xB7 Maison Milau Events`;
 }
 
 // server.ts
-import crypto2 from "node:crypto";
+import crypto3 from "node:crypto";
 
 // server/invoicePdfService.ts
 import fs2 from "node:fs";
@@ -9028,14 +9028,338 @@ var OrderStore = class {
 };
 var orderStore = new OrderStore();
 
-// server/promotionStore.ts
-import fs5 from "fs";
-import path5 from "path";
-var DATA_DIR = path5.join(process.cwd(), "data");
-var PROMOTIONS_FILE = path5.join(DATA_DIR, "promotions.json");
-if (!fs5.existsSync(DATA_DIR)) {
+// server/visitorStore.ts
+import crypto2 from "node:crypto";
+import fs5 from "node:fs";
+import path5 from "node:path";
+import { DatabaseSync as DatabaseSync4 } from "node:sqlite";
+import pg5 from "pg";
+var { Pool: Pool5 } = pg5;
+var isVercelRuntime5 = Boolean(
+  process.env.VERCEL || process.env.VERCEL === "1" || process.env.NOW_REGION || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.LAMBDA_TASK_ROOT || process.env.NEXT_RUNTIME === "nodejs" && process.env.NODE_ENV === "production"
+);
+var BOT_UA_PATTERN = /bot|crawl|spider|slurp|mediapartners|bingpreview|lighthouse|headless|uptime|curl|wget|python-requests/i;
+var TRACKING_SALT = process.env.SESSION_SECRET || process.env.ADMIN_PASSWORD || "maison-milau-analytics-salt-v1";
+function getBrusselsDateKey(date = /* @__PURE__ */ new Date()) {
   try {
-    fs5.mkdirSync(DATA_DIR, { recursive: true });
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Brussels",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+function getDateKeysBack(days) {
+  const keys = [];
+  const now = /* @__PURE__ */ new Date();
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(now.getTime() - i * 864e5);
+    keys.push(getBrusselsDateKey(d));
+  }
+  return keys;
+}
+function formatDayLabel(dateKey) {
+  const parts = dateKey.split("-");
+  if (parts.length !== 3) return dateKey;
+  return `${parts[2]}/${parts[1]}`;
+}
+function normalizePath(rawPath) {
+  if (typeof rawPath !== "string") return null;
+  let clean = rawPath.split("?")[0].split("#")[0].trim().toLowerCase();
+  if (!clean.startsWith("/")) clean = `/${clean}`;
+  if (clean.length > 1 && clean.endsWith("/")) clean = clean.slice(0, -1);
+  if (clean.length > 120) clean = clean.slice(0, 120);
+  if (clean.startsWith("/admin") || clean.startsWith("/api") || clean.startsWith("/assets") || clean.startsWith("/images") || /\.(png|jpg|jpeg|webp|svg|ico|css|js|map|json|xml|txt)$/i.test(clean)) {
+    return null;
+  }
+  return clean || "/";
+}
+function hashVisitorIdentifier(rawIdentifier, scopeKey = "all") {
+  return crypto2.createHash("sha256").update(`${TRACKING_SALT}:${scopeKey}:${rawIdentifier}`).digest("hex").slice(0, 32);
+}
+var VisitorStore = class {
+  constructor() {
+    this.mode = "sqlite";
+    this.pgPool = null;
+    this.sqliteDb = null;
+    this.initialized = false;
+    this.initPromise = null;
+    const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+    if (dbUrl && (dbUrl.startsWith("postgres://") || dbUrl.startsWith("postgresql://"))) {
+      try {
+        let cleanDbUrl = dbUrl;
+        try {
+          const parsedUrl = new URL(dbUrl);
+          parsedUrl.searchParams.delete("sslmode");
+          parsedUrl.searchParams.delete("ssl");
+          cleanDbUrl = parsedUrl.toString();
+        } catch {
+        }
+        this.pgPool = new Pool5({
+          connectionString: cleanDbUrl,
+          ssl: cleanDbUrl.includes("localhost") ? false : { rejectUnauthorized: false },
+          max: 3,
+          idleTimeoutMillis: 3e4,
+          connectionTimeoutMillis: 1e4
+        });
+        this.mode = "postgres";
+      } catch (err) {
+        console.warn("[VISITOR_STORE] PostgreSQL init failed, using SQLite:", err?.message || err);
+        this.initSqlite();
+      }
+    } else {
+      this.initSqlite();
+    }
+  }
+  initSqlite() {
+    this.mode = "sqlite";
+    const dbPath = isVercelRuntime5 ? path5.join("/tmp", "maison_milau_visitors.sqlite") : path5.join(process.cwd(), "data", "maison_milau_visitors.sqlite");
+    const dir = path5.dirname(dbPath);
+    if (!fs5.existsSync(dir)) {
+      try {
+        fs5.mkdirSync(dir, { recursive: true });
+      } catch {
+      }
+    }
+    this.sqliteDb = new DatabaseSync4(dbPath);
+    this.sqliteDb.exec("PRAGMA journal_mode = WAL;");
+    this.sqliteDb.exec("PRAGMA synchronous = NORMAL;");
+  }
+  async init() {
+    if (this.initialized) return;
+    if (this.initPromise) return this.initPromise;
+    this.initPromise = (async () => {
+      try {
+        if (this.mode === "postgres" && this.pgPool) {
+          await this.pgPool.query(`
+            CREATE TABLE IF NOT EXISTS public.visitor_daily (
+              date_key VARCHAR(10) PRIMARY KEY,
+              views INTEGER NOT NULL DEFAULT 0,
+              unique_visitors INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS public.visitor_daily_uniques (
+              date_key VARCHAR(10) NOT NULL,
+              visitor_hash VARCHAR(64) NOT NULL,
+              PRIMARY KEY (date_key, visitor_hash)
+            );
+            CREATE TABLE IF NOT EXISTS public.visitor_all_time_uniques (
+              visitor_hash VARCHAR(64) PRIMARY KEY,
+              first_seen VARCHAR(10) NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS public.visitor_pages (
+              path VARCHAR(160) PRIMARY KEY,
+              views INTEGER NOT NULL DEFAULT 0
+            );
+          `);
+        } else if (this.sqliteDb) {
+          this.sqliteDb.exec(`
+            CREATE TABLE IF NOT EXISTS visitor_daily (
+              date_key TEXT PRIMARY KEY,
+              views INTEGER NOT NULL DEFAULT 0,
+              unique_visitors INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS visitor_daily_uniques (
+              date_key TEXT NOT NULL,
+              visitor_hash TEXT NOT NULL,
+              PRIMARY KEY (date_key, visitor_hash)
+            );
+            CREATE TABLE IF NOT EXISTS visitor_all_time_uniques (
+              visitor_hash TEXT PRIMARY KEY,
+              first_seen TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS visitor_pages (
+              path TEXT PRIMARY KEY,
+              views INTEGER NOT NULL DEFAULT 0
+            );
+          `);
+        }
+        this.initialized = true;
+      } catch (err) {
+        console.error("[VISITOR_STORE] Initialization error:", err?.message || err);
+        if (this.mode === "postgres") {
+          this.pgPool = null;
+          this.initSqlite();
+          this.initPromise = null;
+          return this.init();
+        }
+      }
+    })();
+    return this.initPromise;
+  }
+  async recordVisit(options) {
+    const cleanPath = normalizePath(options.rawPath);
+    if (!cleanPath) return false;
+    if (options.userAgent && BOT_UA_PATTERN.test(options.userAgent)) return false;
+    await this.init();
+    const dateKey = getBrusselsDateKey();
+    const dailyHash = hashVisitorIdentifier(options.visitorKey, dateKey);
+    const allTimeHash = hashVisitorIdentifier(options.visitorKey, "global");
+    try {
+      if (this.mode === "postgres" && this.pgPool) {
+        const uniqRes = await this.pgPool.query(
+          `INSERT INTO public.visitor_daily_uniques (date_key, visitor_hash)
+           VALUES ($1, $2) ON CONFLICT (date_key, visitor_hash) DO NOTHING`,
+          [dateKey, dailyHash]
+        );
+        const isNewDailyUnique = (uniqRes.rowCount || 0) > 0;
+        await this.pgPool.query(
+          `INSERT INTO public.visitor_all_time_uniques (visitor_hash, first_seen)
+           VALUES ($1, $2) ON CONFLICT (visitor_hash) DO NOTHING`,
+          [allTimeHash, dateKey]
+        );
+        await this.pgPool.query(
+          `INSERT INTO public.visitor_daily (date_key, views, unique_visitors)
+           VALUES ($1, 1, $2)
+           ON CONFLICT (date_key) DO UPDATE SET
+             views = public.visitor_daily.views + 1,
+             unique_visitors = public.visitor_daily.unique_visitors + $2`,
+          [dateKey, isNewDailyUnique ? 1 : 0]
+        );
+        await this.pgPool.query(
+          `INSERT INTO public.visitor_pages (path, views)
+           VALUES ($1, 1)
+           ON CONFLICT (path) DO UPDATE SET views = public.visitor_pages.views + 1`,
+          [cleanPath]
+        );
+        return true;
+      }
+      if (this.sqliteDb) {
+        const insertUnique = this.sqliteDb.prepare(
+          "INSERT OR IGNORE INTO visitor_daily_uniques (date_key, visitor_hash) VALUES (?, ?)"
+        );
+        const res = insertUnique.run(dateKey, dailyHash);
+        const isNewDailyUnique = Number(res.changes || 0) > 0;
+        this.sqliteDb.prepare("INSERT OR IGNORE INTO visitor_all_time_uniques (visitor_hash, first_seen) VALUES (?, ?)").run(allTimeHash, dateKey);
+        this.sqliteDb.prepare(
+          `INSERT INTO visitor_daily (date_key, views, unique_visitors)
+             VALUES (?, 1, ?)
+             ON CONFLICT(date_key) DO UPDATE SET
+               views = views + 1,
+               unique_visitors = unique_visitors + excluded.unique_visitors`
+        ).run(dateKey, isNewDailyUnique ? 1 : 0);
+        this.sqliteDb.prepare(
+          `INSERT INTO visitor_pages (path, views)
+             VALUES (?, 1)
+             ON CONFLICT(path) DO UPDATE SET views = views + 1`
+        ).run(cleanPath);
+        return true;
+      }
+    } catch (err) {
+      console.error("[VISITOR_STORE] Failed to record visit:", err?.message || err);
+    }
+    return false;
+  }
+  async getStats() {
+    await this.init();
+    const todayKey = getBrusselsDateKey();
+    const last7Keys = new Set(getDateKeysBack(7));
+    const last30Keys = new Set(getDateKeysBack(30));
+    const trendKeys = getDateKeysBack(14);
+    let dailyRows = [];
+    let pageRows = [];
+    let allTimeUniqueCount = 0;
+    try {
+      if (this.mode === "postgres" && this.pgPool) {
+        const [dRes, pRes, uRes] = await Promise.all([
+          this.pgPool.query("SELECT date_key, views, unique_visitors FROM public.visitor_daily ORDER BY date_key ASC"),
+          this.pgPool.query("SELECT path, views FROM public.visitor_pages ORDER BY views DESC LIMIT 8"),
+          this.pgPool.query("SELECT COUNT(*)::int AS cnt FROM public.visitor_all_time_uniques")
+        ]);
+        dailyRows = dRes.rows.map((r) => ({
+          date_key: String(r.date_key),
+          views: Number(r.views) || 0,
+          unique_visitors: Number(r.unique_visitors) || 0
+        }));
+        pageRows = pRes.rows.map((r) => ({
+          path: String(r.path),
+          views: Number(r.views) || 0
+        }));
+        allTimeUniqueCount = Number(uRes.rows[0]?.cnt) || 0;
+      } else if (this.sqliteDb) {
+        dailyRows = this.sqliteDb.prepare("SELECT date_key, views, unique_visitors FROM visitor_daily ORDER BY date_key ASC").all().map((r) => ({
+          date_key: String(r.date_key),
+          views: Number(r.views) || 0,
+          unique_visitors: Number(r.unique_visitors) || 0
+        }));
+        pageRows = this.sqliteDb.prepare("SELECT path, views FROM visitor_pages ORDER BY views DESC LIMIT 8").all().map((r) => ({
+          path: String(r.path),
+          views: Number(r.views) || 0
+        }));
+        const uRow = this.sqliteDb.prepare("SELECT COUNT(*) AS cnt FROM visitor_all_time_uniques").get();
+        allTimeUniqueCount = Number(uRow?.cnt) || 0;
+      }
+    } catch (err) {
+      console.error("[VISITOR_STORE] Failed to read stats:", err?.message || err);
+    }
+    const dailyMap = new Map(dailyRows.map((r) => [r.date_key, r]));
+    const todayRow = dailyMap.get(todayKey);
+    let last7Views = 0;
+    let last7Uniques = 0;
+    let last30Views = 0;
+    let last30Uniques = 0;
+    let allTimeViews = 0;
+    for (const row of dailyRows) {
+      allTimeViews += row.views;
+      if (last7Keys.has(row.date_key)) {
+        last7Views += row.views;
+        last7Uniques += row.unique_visitors;
+      }
+      if (last30Keys.has(row.date_key)) {
+        last30Views += row.views;
+        last30Uniques += row.unique_visitors;
+      }
+    }
+    const dailyTrend = trendKeys.map((key) => {
+      const r = dailyMap.get(key);
+      return {
+        date: key,
+        label: formatDayLabel(key),
+        views: r?.views || 0,
+        uniqueVisitors: r?.unique_visitors || 0
+      };
+    });
+    const totalPageViewsForShare = pageRows.reduce((acc, r) => acc + r.views, 0) || 1;
+    const topPages = pageRows.map((r) => ({
+      path: r.path,
+      views: r.views,
+      share: Math.round(r.views / totalPageViewsForShare * 100)
+    }));
+    return {
+      today: {
+        views: todayRow?.views || 0,
+        uniqueVisitors: todayRow?.unique_visitors || 0
+      },
+      last7Days: {
+        views: last7Views,
+        uniqueVisitors: last7Uniques
+      },
+      last30Days: {
+        views: last30Views,
+        uniqueVisitors: last30Uniques
+      },
+      allTime: {
+        views: allTimeViews,
+        uniqueVisitors: allTimeUniqueCount
+      },
+      dailyTrend,
+      topPages,
+      trackingSince: dailyRows.length > 0 ? dailyRows[0].date_key : null
+    };
+  }
+};
+var visitorStore = new VisitorStore();
+
+// server/promotionStore.ts
+import fs6 from "fs";
+import path6 from "path";
+var DATA_DIR = path6.join(process.cwd(), "data");
+var PROMOTIONS_FILE = path6.join(DATA_DIR, "promotions.json");
+if (!fs6.existsSync(DATA_DIR)) {
+  try {
+    fs6.mkdirSync(DATA_DIR, { recursive: true });
   } catch (e) {
     console.error("Failed to create data dir:", e);
   }
@@ -9110,8 +9434,8 @@ var SEED_PROMOTIONS = [
 var promotionsInMemory = [...SEED_PROMOTIONS];
 function loadPromotions() {
   try {
-    if (fs5.existsSync(PROMOTIONS_FILE)) {
-      const data = fs5.readFileSync(PROMOTIONS_FILE, "utf-8");
+    if (fs6.existsSync(PROMOTIONS_FILE)) {
+      const data = fs6.readFileSync(PROMOTIONS_FILE, "utf-8");
       const loaded = JSON.parse(data);
       if (Array.isArray(loaded) && loaded.length > 0) {
         const idSet = new Set(loaded.map((p) => p.id));
@@ -9131,7 +9455,7 @@ function loadPromotions() {
 }
 function savePromotions() {
   try {
-    fs5.writeFileSync(PROMOTIONS_FILE, JSON.stringify(promotionsInMemory, null, 2), "utf-8");
+    fs6.writeFileSync(PROMOTIONS_FILE, JSON.stringify(promotionsInMemory, null, 2), "utf-8");
   } catch (err) {
     console.error("Error saving promotions to file:", err);
   }
@@ -9510,7 +9834,7 @@ dotenv.config({ override: true });
 if (!process.env.NODE_TLS_REJECT_UNAUTHORIZED) {
   process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 }
-var __dirname = path6.resolve();
+var __dirname = path7.resolve();
 var app = express();
 var PORT = 3e3;
 app.use(cookieParser());
@@ -9531,18 +9855,18 @@ app.use((req, res, next) => {
   try {
     const decodedName = decodeURIComponent(rawPath.replace(/^\//, ""));
     if (!decodedName || decodedName.includes("..")) return next();
-    const publicDir = path6.join(process.cwd(), "public");
-    if (!fs6.existsSync(publicDir)) return next();
-    const exactPath = path6.join(publicDir, decodedName);
-    if (fs6.existsSync(exactPath) && fs6.statSync(exactPath).isFile()) {
+    const publicDir = path7.join(process.cwd(), "public");
+    if (!fs7.existsSync(publicDir)) return next();
+    const exactPath = path7.join(publicDir, decodedName);
+    if (fs7.existsSync(exactPath) && fs7.statSync(exactPath).isFile()) {
       return res.sendFile(exactPath);
     }
-    const entries = fs6.readdirSync(publicDir);
-    const lowerRequested = path6.basename(decodedName).toLowerCase();
+    const entries = fs7.readdirSync(publicDir);
+    const lowerRequested = path7.basename(decodedName).toLowerCase();
     const matchedEntry = entries.find((e) => e.toLowerCase() === lowerRequested);
     if (matchedEntry) {
-      const fullMatch = path6.join(publicDir, matchedEntry);
-      if (fs6.existsSync(fullMatch) && fs6.statSync(fullMatch).isFile()) {
+      const fullMatch = path7.join(publicDir, matchedEntry);
+      if (fs7.existsSync(fullMatch) && fs7.statSync(fullMatch).isFile()) {
         return res.sendFile(fullMatch);
       }
     }
@@ -9615,8 +9939,8 @@ var appointments = [];
 var supportTickets = [];
 var emailNotifications = emailNotificationLogs;
 var ADMIN_RAW_PASSWORD = process.env.ADMIN_PASSWORD || "Oudegem@2026";
-function hashPassword(password, salt = crypto2.randomBytes(16).toString("hex")) {
-  const hash = crypto2.pbkdf2Sync(password, salt, 1e4, 64, "sha512").toString("hex");
+function hashPassword(password, salt = crypto3.randomBytes(16).toString("hex")) {
+  const hash = crypto3.pbkdf2Sync(password, salt, 1e4, 64, "sha512").toString("hex");
   return `${salt}:${hash}`;
 }
 function verifyPassword(password, storedHash) {
@@ -9627,11 +9951,11 @@ function verifyPassword(password, storedHash) {
     }
     const [salt, originalHash] = storedHash.split(":");
     if (!salt || !originalHash) return false;
-    const hashToVerify = crypto2.pbkdf2Sync(password, salt, 1e4, 64, "sha512").toString("hex");
+    const hashToVerify = crypto3.pbkdf2Sync(password, salt, 1e4, 64, "sha512").toString("hex");
     const bufA = Buffer.from(hashToVerify, "hex");
     const bufB = Buffer.from(originalHash, "hex");
     if (bufA.length !== bufB.length) return false;
-    return crypto2.timingSafeEqual(bufA, bufB);
+    return crypto3.timingSafeEqual(bufA, bufB);
   } catch (err) {
     console.error("[AUTH ERROR] verifyPassword exception:", err);
     return false;
@@ -10319,10 +10643,10 @@ app.post("/api/mollie/test-pipeline", async (req, res) => {
     });
   }
 });
-var ORDER_CONFIRMATION_SECRET = process.env.SESSION_SECRET || crypto2.randomBytes(32).toString("hex");
+var ORDER_CONFIRMATION_SECRET = process.env.SESSION_SECRET || crypto3.randomBytes(32).toString("hex");
 var inFlightPaymentConfirmations = /* @__PURE__ */ new Set();
 function createOrderConfirmationToken(orderId, orderNumber, createdAt) {
-  return crypto2.createHmac("sha256", ORDER_CONFIRMATION_SECRET).update(`${orderId}|${orderNumber}|${createdAt}`).digest("hex");
+  return crypto3.createHmac("sha256", ORDER_CONFIRMATION_SECRET).update(`${orderId}|${orderNumber}|${createdAt}`).digest("hex");
 }
 function verifyOrderConfirmationToken(order, token) {
   if (!order || !token || typeof token !== "string") return false;
@@ -10335,7 +10659,7 @@ function verifyOrderConfirmationToken(order, token) {
   const actualBuf = Buffer.from(token.toLowerCase(), "utf8");
   const expectedBuf = Buffer.from(expected.toLowerCase(), "utf8");
   if (actualBuf.length !== expectedBuf.length) return false;
-  return crypto2.timingSafeEqual(actualBuf, expectedBuf);
+  return crypto3.timingSafeEqual(actualBuf, expectedBuf);
 }
 function isLocalOrigin(origin) {
   try {
@@ -10509,7 +10833,7 @@ async function handleCreateOrderAndPayment(payload, req) {
   const shippingCost = deliveryMethod === "dendermonde" || deliveryMethod === "atelier" || isDendermonde9200 ? 0 : rawShippingCost;
   const total = Math.max(0, subtotal - discountAmount) + shippingCost;
   const vatAmount = Number((subtotal / 1.06 * 0.06 + shippingCost / 1.21 * 0.21).toFixed(2));
-  const uniqueSuffix = `${Date.now().toString().slice(-6)}-${crypto2.randomBytes(2).toString("hex")}`;
+  const uniqueSuffix = `${Date.now().toString().slice(-6)}-${crypto3.randomBytes(2).toString("hex")}`;
   const orderId = `ord-${uniqueSuffix}`;
   const orderNumber = `MM-2026-${uniqueSuffix.toUpperCase()}`;
   const invoiceNumber = `INV-2026-${uniqueSuffix.toUpperCase()}`;
@@ -12072,7 +12396,7 @@ app.post("/api/auth/register", async (req, res) => {
     return res.status(400).json({ success: false, error: "Er bestaat reeds een account met dit e-mailadres of deze gebruikersnaam. Gelieve in te loggen." });
   }
   const isB2B = accountType === "professioneel";
-  const verificationToken = crypto2.randomBytes(32).toString("hex");
+  const verificationToken = crypto3.randomBytes(32).toString("hex");
   const verificationTokenExpiry = Date.now() + 24 * 60 * 60 * 1e3;
   console.log(`[AUTH] VERIFY_TOKEN_GENERATED: Email=${cleanEmail}, Token=${verificationToken.substring(0, 8)}...`);
   const newUser = {
@@ -12164,7 +12488,7 @@ app.post("/api/auth/forgot-password", async (req, res) => {
   }
   const baseUrl = getAppBaseUrl(req);
   if (user) {
-    const resetToken = crypto2.randomBytes(32).toString("hex");
+    const resetToken = crypto3.randomBytes(32).toString("hex");
     user.resetToken = resetToken;
     user.resetTokenExpiry = Date.now() + 60 * 60 * 1e3;
     await authStore.updateUser(user.id, {
@@ -12504,7 +12828,7 @@ app.post("/api/auth/resend-verification", async (req, res) => {
       console.log(`[VERIFY] Resend skipped: Account already verified for: ${user.email}`);
       return res.json({ success: true, message: "Dit e-mailadres is reeds geverifieerd. U kunt direct inloggen." });
     }
-    const verificationToken = crypto2.randomBytes(32).toString("hex");
+    const verificationToken = crypto3.randomBytes(32).toString("hex");
     user.verificationToken = verificationToken;
     user.verificationTokenExpiry = Date.now() + 24 * 60 * 60 * 1e3;
     if (!Array.isArray(user.previousVerificationTokens)) {
@@ -12843,7 +13167,7 @@ app.post("/api/admin/verify-pin", (req, res) => {
   if (!isRawAdminMatch && !isUserPasswordMatch && !isFallbackMatch) {
     return res.status(401).json({ success: false, error: "Onjuist beheerderswachtwoord. Toegang geweigerd." });
   }
-  const token = `adm_tok_${Date.now()}_${crypto2.randomBytes(16).toString("hex")}`;
+  const token = `adm_tok_${Date.now()}_${crypto3.randomBytes(16).toString("hex")}`;
   activeSessions.set(token, {
     userId: adminUser?.id || "usr-admin-01",
     email: adminUser?.email || "admin@maison-milau.be",
@@ -13129,6 +13453,39 @@ app.get("/api/admin/export/orders.csv", (req, res) => {
   res.setHeader("Content-Type", "text/csv; charset=utf-8");
   res.setHeader("Content-Disposition", 'attachment; filename="maison_milau_orders_export.csv"');
   res.status(200).send("\uFEFF" + csvContent);
+});
+app.post("/api/analytics/visit", async (req, res) => {
+  try {
+    const rawPath = req.body?.path;
+    const rawVisitorId = typeof req.body?.visitorId === "string" ? req.body.visitorId.trim().slice(0, 80) : "";
+    const forwardedIp = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "").split(",")[0].trim();
+    const userAgent = String(req.headers["user-agent"] || "");
+    const visitorKey = rawVisitorId || `${forwardedIp}|${userAgent}`;
+    await visitorStore.recordVisit({
+      rawPath,
+      visitorKey,
+      userAgent
+    });
+    res.json({ success: true });
+  } catch {
+    res.json({ success: false });
+  }
+});
+app.get("/api/admin/visitors", async (req, res) => {
+  try {
+    const user = await getAuthenticatedUserAsync(req);
+    const isAdmin = user && (user.role === "store_admin" || user.role === "admin" || String(user.email || "").toLowerCase() === "admin@maison-milau.be");
+    if (!isAdmin) {
+      return res.status(401).json({
+        success: false,
+        error: "Beheerderstoegang vereist om bezoekersstatistieken te bekijken."
+      });
+    }
+    const stats = await visitorStore.getStats();
+    res.json({ success: true, data: stats });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err?.message || "Kon bezoekersstatistieken niet laden." });
+  }
 });
 app.get("/api/admin/emails/status", (req, res) => {
   res.json({ success: true, data: getEmailConfigStatus() });
@@ -13617,8 +13974,8 @@ app.get("/api/dossiers/:id/pdf", (req, res) => {
     res.status(500).send("Fout bij genereren van PDF dossier");
   }
 });
-app.use("/images", express.static(path6.join(process.cwd(), "public/images")));
-app.use("/public/images", express.static(path6.join(process.cwd(), "public/images")));
+app.use("/images", express.static(path7.join(process.cwd(), "public/images")));
+app.use("/public/images", express.static(path7.join(process.cwd(), "public/images")));
 var server_default = app;
 async function startServer() {
   try {
@@ -13630,10 +13987,10 @@ async function startServer() {
       });
       app.use(vite.middlewares);
     } else {
-      const distPath = path6.join(process.cwd(), "dist");
+      const distPath = path7.join(process.cwd(), "dist");
       app.use(express.static(distPath));
       app.get("*", (req, res) => {
-        res.sendFile(path6.join(distPath, "index.html"));
+        res.sendFile(path7.join(distPath, "index.html"));
       });
     }
     app.listen(PORT, "0.0.0.0", () => {

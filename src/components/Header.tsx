@@ -84,7 +84,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPath, navigate }) => {
   return (
     <header className="sticky top-0 z-40 bg-[#F8F6F2]/95 backdrop-blur-md border-b border-stone-200/80 shadow-2xs">
       {/* Main Navigation Bar - First visible header element */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between gap-4 lg:gap-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-1.5 sm:py-2 flex items-center justify-between gap-4 lg:gap-6">
         {/* Brand Identity with Logo and Desktop Navigation */}
         <div className="flex items-center gap-6 xl:gap-8 min-w-0">
           <div
@@ -94,7 +94,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPath, navigate }) => {
             <img
               src="/images/logo1.png"
               alt="Maison Milau Logo"
-              className="h-[46px] sm:h-[54px] lg:h-[60px] xl:h-[66px] w-auto max-w-none object-contain transition-all"
+              className="h-[60px] sm:h-[72px] lg:h-[80px] xl:h-[90px] w-auto max-w-none object-contain transition-all"
             />
           </div>
 

@@ -83,6 +83,30 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  // Privacy-friendly page visit counter (no tracking cookies, excludes /admin)
+  useEffect(() => {
+    const path = currentPath || '/';
+    if (path.startsWith('/admin')) return;
+
+    let visitorKey = '';
+    try {
+      visitorKey = sessionStorage.getItem('mm_visitor_sid') || '';
+      if (!visitorKey) {
+        visitorKey = `vs-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        sessionStorage.setItem('mm_visitor_sid', visitorKey);
+      }
+    } catch {
+      visitorKey = '';
+    }
+
+    fetch('/api/analytics/visit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path, visitorId: visitorKey }),
+      keepalive: true,
+    }).catch(() => {});
+  }, [currentPath]);
+
   const renderCurrentPage = () => {
     if (currentPath.startsWith('/dossier/')) {
       const dossierId = currentPath.replace('/dossier/', '');

@@ -30,6 +30,8 @@ import {
   Trash2,
   Radio,
   Tag,
+  Eye,
+  BarChart3,
 } from 'lucide-react';
 import { Order, Invoice, CoffeeReview } from '../types';
 import { PrintReceiptButton } from '../components/admin/PrintReceiptButton';
@@ -56,8 +58,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
   const [pinError, setPinError] = useState<string>('');
 
   const [activeTab, setActiveTab] = useState<
-    'roastery' | 'promotions' | 'notifications' | 'stock' | 'dossiers' | 'orders' | 'customers' | 'emails' | 'inquiries'
+    'roastery' | 'visitors' | 'promotions' | 'notifications' | 'stock' | 'dossiers' | 'orders' | 'customers' | 'emails' | 'inquiries'
   >('roastery');
+  const [visitorStats, setVisitorStats] = useState<{
+    today: { views: number; uniqueVisitors: number };
+    last7Days: { views: number; uniqueVisitors: number };
+    last30Days: { views: number; uniqueVisitors: number };
+    allTime: { views: number; uniqueVisitors: number };
+    dailyTrend: Array<{ date: string; label: string; views: number; uniqueVisitors: number }>;
+    topPages: Array<{ path: string; views: number; share: number }>;
+    trackingSince: string | null;
+  } | null>(null);
   const [stockSubTab, setStockSubTab] = useState<'products' | 'green' | 'capacities'>('products');
   const [isRoastModalOpen, setIsRoastModalOpen] = useState<boolean>(false);
   const [roastModalBlendId, setRoastModalBlendId] = useState<string>('blend-budget-espresso');
@@ -151,7 +162,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
       const token = localStorage.getItem('mm_auth_token') || localStorage.getItem('milau_token');
       const authHeaders: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
 
-      const [statsRes, ordRes, usrRes, emlRes, b2bRes, evtRes, aptRes, tktRes, testRes] = await Promise.all([
+      const [statsRes, ordRes, usrRes, emlRes, b2bRes, evtRes, aptRes, tktRes, testRes, visRes] = await Promise.all([
         fetch('/api/admin/roastery-stats', { headers: authHeaders }),
         fetch('/api/orders', { headers: authHeaders }),
         fetch('/api/auth/users', { headers: authHeaders }),
@@ -161,9 +172,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
         fetch('/api/appointments', { headers: authHeaders }),
         fetch('/api/support-tickets', { headers: authHeaders }),
         fetch('/api/admin/test-data', { headers: authHeaders }),
+        fetch('/api/admin/visitors', { headers: authHeaders }),
       ]);
 
-      const [stats, ord, usr, eml, b2b, evt, apt, tkt, testData] = await Promise.all([
+      const [stats, ord, usr, eml, b2b, evt, apt, tkt, testData, vis] = await Promise.all([
         statsRes.json().catch(() => ({ success: false })),
         ordRes.json().catch(() => ({ success: false })),
         usrRes.json().catch(() => ({ success: false })),
@@ -173,6 +185,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
         aptRes.json().catch(() => ({ success: false })),
         tktRes.json().catch(() => ({ success: false })),
         testRes.json().catch(() => ({ success: false })),
+        visRes.json().catch(() => ({ success: false })),
       ]);
 
       if (stats?.success) setStatsData(stats.data);
@@ -188,6 +201,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
       if (tkt?.success) setSupportTickets(tkt.data || []);
       if (testData?.success && testData.data) {
         setTestDataStats(testData.data);
+      }
+      if (vis?.success && vis.data) {
+        setVisitorStats(vis.data);
       }
       setLastSyncedAt(new Date());
     } catch (err) {
@@ -453,6 +469,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex overflow-x-auto no-scrollbar gap-2 pt-2 border-t border-stone-800 text-xs">
           {[
             { id: 'roastery', label: 'Roastery Orders', icon: Flame },
+            { id: 'visitors', label: 'Bezoekers', icon: Eye },
             { id: 'promotions', label: 'Promoties & Kortingscodes', icon: Tag },
             { id: 'notifications', label: 'Notificatiecentrum & Activiteiten', icon: Bell },
             { id: 'stock', label: 'Voorraad & Stock Beheer', icon: Layers },
@@ -525,6 +542,147 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
             </button>
           </div>
         )}
+        {/* Tab: Website Visitor Analytics */}
+        {activeTab === 'visitors' && (
+          <div className="space-y-5">
+            <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-stone-200">
+                <div>
+                  <h2 className="text-lg font-bold text-stone-900 flex items-center gap-2">
+                    <BarChart3 className="w-5 h-5 text-amber-800" />
+                    <span>Websitebezoekers & Paginaweergaven</span>
+                  </h2>
+                  <p className="text-xs text-stone-500 mt-0.5">
+                    Privacyvriendelijke telling zonder trackingcookies (adminbezoeken en bots worden niet meegeteld).
+                    {visitorStats?.trackingSince ? ` Actief sinds ${visitorStats.trackingSince}.` : ''}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mt-5">
+                {[
+                  {
+                    label: 'Vandaag',
+                    uniques: visitorStats?.today.uniqueVisitors ?? 0,
+                    views: visitorStats?.today.views ?? 0,
+                    highlight: true,
+                  },
+                  {
+                    label: 'Laatste 7 dagen',
+                    uniques: visitorStats?.last7Days.uniqueVisitors ?? 0,
+                    views: visitorStats?.last7Days.views ?? 0,
+                    highlight: false,
+                  },
+                  {
+                    label: 'Laatste 30 dagen',
+                    uniques: visitorStats?.last30Days.uniqueVisitors ?? 0,
+                    views: visitorStats?.last30Days.views ?? 0,
+                    highlight: false,
+                  },
+                  {
+                    label: 'Totaal',
+                    uniques: visitorStats?.allTime.uniqueVisitors ?? 0,
+                    views: visitorStats?.allTime.views ?? 0,
+                    highlight: false,
+                  },
+                ].map((card) => (
+                  <div
+                    key={card.label}
+                    className={`rounded-2xl p-4 border ${
+                      card.highlight
+                        ? 'bg-amber-50/70 border-amber-200'
+                        : 'bg-stone-50 border-stone-200'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                      {card.label}
+                    </div>
+                    <div className="text-3xl font-bold text-stone-900 mt-1.5 tabular-nums">
+                      {card.uniques}
+                    </div>
+                    <div className="text-[11px] text-stone-600 mt-1">
+                      unieke bezoekers · <span className="font-semibold">{card.views}</span> weergaven
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              {/* 14-day Trend Bar Chart */}
+              <div className="lg:col-span-2 bg-white rounded-2xl border border-stone-200 p-6 shadow-xs">
+                <h3 className="text-sm font-bold text-stone-900 mb-1">Bezoekers per dag (laatste 14 dagen)</h3>
+                <p className="text-xs text-stone-500 mb-5">Donkere balk = unieke bezoekers · Lichte balk = totaal paginaweergaven</p>
+                {(() => {
+                  const trend = visitorStats?.dailyTrend || [];
+                  const maxVal = Math.max(1, ...trend.map((d) => Math.max(d.views, d.uniqueVisitors)));
+                  return (
+                    <div className="grid grid-cols-14 gap-1.5 items-end h-44 pt-4">
+                      {trend.map((day) => {
+                        const viewsHeight = Math.max(day.views > 0 ? 8 : 2, Math.round((day.views / maxVal) * 100));
+                        const uniqueHeight = Math.max(day.uniqueVisitors > 0 ? 8 : 2, Math.round((day.uniqueVisitors / maxVal) * 100));
+                        return (
+                          <div
+                            key={day.date}
+                            className="flex flex-col items-center justify-end h-full group"
+                            title={`${day.date}: ${day.uniqueVisitors} unieke bezoekers, ${day.views} weergaven`}
+                          >
+                            <div className="w-full flex items-end justify-center gap-0.5 flex-1">
+                              <div
+                                className="w-1/2 rounded-t bg-amber-800 group-hover:bg-amber-700 transition-all"
+                                style={{ height: `${uniqueHeight}%` }}
+                              />
+                              <div
+                                className="w-1/2 rounded-t bg-amber-200 group-hover:bg-amber-300 transition-all"
+                                style={{ height: `${viewsHeight}%` }}
+                              />
+                            </div>
+                            <span className="text-[9px] text-stone-500 mt-1.5 tabular-nums whitespace-nowrap">
+                              {day.label}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* Top Pages */}
+              <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-xs">
+                <h3 className="text-sm font-bold text-stone-900 mb-1">Meest bezochte pagina's</h3>
+                <p className="text-xs text-stone-500 mb-4">Verdeling van alle gemeten weergaven</p>
+                {visitorStats && visitorStats.topPages.length > 0 ? (
+                  <div className="space-y-3">
+                    {visitorStats.topPages.map((pg) => (
+                      <div key={pg.path}>
+                        <div className="flex items-center justify-between text-xs mb-1">
+                          <span className="font-medium text-stone-800 truncate pr-2">
+                            {pg.path === '/' ? '/ (Homepagina)' : pg.path}
+                          </span>
+                          <span className="text-stone-500 tabular-nums shrink-0">
+                            {pg.views} ({pg.share}%)
+                          </span>
+                        </div>
+                        <div className="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-amber-700 rounded-full"
+                            style={{ width: `${Math.max(4, pg.share)}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-xs text-stone-400 italic py-8 text-center">
+                    Nog geen paginabezoeken geregistreerd.
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Tab: Promotions & Coupons */}
         {activeTab === 'promotions' && (
           <AdminPromotionsManager />
