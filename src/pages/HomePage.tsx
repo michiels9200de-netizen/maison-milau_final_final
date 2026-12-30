@@ -136,7 +136,7 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
               <div className="relative rounded-xl overflow-hidden shadow-2xl border border-stone-700/70 bg-stone-900 aspect-[3/2] w-full group ring-1 ring-amber-900/30">
                 <img
                   src={encodeURI("/images/first homepage picture website.png")}
-                  alt="Maison Milau Micro-Branderij & Cupping Atelier"
+                  alt="Maison Milau specialty coffee micro-branderij en cupping atelier in Oudegem, Dendermonde, België"
                   className="w-full h-full object-cover rounded-xl transition-transform duration-500 group-hover:scale-105"
                   loading="eager"
                   decoding="async"

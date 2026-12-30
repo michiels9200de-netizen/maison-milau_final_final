@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import { getRouteDefinition } from './data/sitemap';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { StockProvider } from './context/StockContext';
@@ -26,6 +28,7 @@ import { ShippingReturnsPage } from './pages/ShippingReturnsPage';
 import { CookieBanner } from './components/CookieBanner';
 
 export default function App() {
+  const { i18n } = useTranslation();
   const [currentPath, setCurrentPath] = useState<string>(() => {
     return window.location.pathname || '/';
   });
@@ -106,6 +109,93 @@ export default function App() {
       keepalive: true,
     }).catch(() => {});
   }, [currentPath]);
+
+  // Dynamic per-route SEO metadata, canonical URL, robots directives, and html lang
+  useEffect(() => {
+    const cleanPath = (currentPath || '/').split('?')[0].split('#')[0] || '/';
+    const route = getRouteDefinition(cleanPath);
+
+    const defaultTitle = 'Maison Milau · Specialty Coffee Roastery Belgium & Oudegem';
+    const defaultDescription =
+      'Ambachtelijke specialty coffee branderij in Oudegem, Dendermonde (België). Bestel vers gebrande single origin koffiebonen (SCA 85.5+) en B2B-koffieformules.';
+
+    const title = route?.title || defaultTitle;
+    const description = route?.description || defaultDescription;
+
+    const canonicalAliases: Record<string, string> = {
+      '/shop': '/webshop',
+      '/b2b': '/kantoor-en-horeca',
+      '/koffies': '/koffiegids',
+      '/barista': '/events',
+    };
+    const canonicalPath = canonicalAliases[cleanPath] || (cleanPath === '/' ? '/' : cleanPath);
+    const canonicalUrl = `https://www.maison-milau.be${canonicalPath}`;
+
+    const noIndexPrefixes = [
+      '/admin',
+      '/checkout',
+      '/account',
+      '/login',
+      '/register',
+      '/b2b/register',
+      '/b2b/pending',
+      '/b2b/calculator',
+      '/calculator',
+      '/forgot-password',
+      '/reset-password',
+      '/verify-email',
+    ];
+    const shouldNoIndex = noIndexPrefixes.some(
+      (prefix) => cleanPath === prefix || cleanPath.startsWith(`${prefix}/`)
+    );
+    const robotsContent = shouldNoIndex
+      ? 'noindex, nofollow'
+      : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+
+    document.title = title;
+
+    const langCode = (i18n.language || 'nl').slice(0, 2).toLowerCase();
+    const htmlLangMap: Record<string, string> = {
+      nl: 'nl-BE',
+      en: 'en',
+      fr: 'fr-BE',
+      de: 'de',
+    };
+    const ogLocaleMap: Record<string, string> = {
+      nl: 'nl_BE',
+      en: 'en_US',
+      fr: 'fr_BE',
+      de: 'de_DE',
+    };
+    document.documentElement.lang = htmlLangMap[langCode] || 'nl-BE';
+
+    const setMeta = (selector: string, attrName: string, attrValue: string, content: string) => {
+      let el = document.querySelector<HTMLMetaElement>(selector);
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attrName, attrValue);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', content);
+    };
+
+    setMeta('meta[name="description"]', 'name', 'description', description);
+    setMeta('meta[name="robots"]', 'name', 'robots', robotsContent);
+    setMeta('meta[property="og:title"]', 'property', 'og:title', title);
+    setMeta('meta[property="og:description"]', 'property', 'og:description', description);
+    setMeta('meta[property="og:url"]', 'property', 'og:url', canonicalUrl);
+    setMeta('meta[property="og:locale"]', 'property', 'og:locale', ogLocaleMap[langCode] || 'nl_BE');
+    setMeta('meta[name="twitter:title"]', 'name', 'twitter:title', title);
+    setMeta('meta[name="twitter:description"]', 'name', 'twitter:description', description);
+
+    let canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonicalLink) {
+      canonicalLink = document.createElement('link');
+      canonicalLink.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonicalLink);
+    }
+    canonicalLink.setAttribute('href', canonicalUrl);
+  }, [currentPath, i18n.language]);
 
   const renderCurrentPage = () => {
     if (currentPath.startsWith('/dossier/')) {

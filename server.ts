@@ -5101,6 +5101,24 @@ app.get('/api/dossiers/:id/pdf', (req: Request, res: Response) => {
 app.use('/images', express.static(path.join(process.cwd(), 'public/images')));
 app.use('/public/images', express.static(path.join(process.cwd(), 'public/images')));
 
+// Static SEO & Google Search Console verification files (served before Vite/SPA fallback)
+const servePublicSeoFile = (filename: string, contentType: string) => (req: Request, res: Response) => {
+  const candidates = [
+    path.join(process.cwd(), 'public', filename),
+    path.join(process.cwd(), 'dist', filename),
+  ];
+  const existing = candidates.find((p) => fs.existsSync(p));
+  if (!existing) {
+    return res.status(404).send('Not found');
+  }
+  res.setHeader('Content-Type', contentType);
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  return res.sendFile(existing);
+};
+app.get('/google2a693f1cb06d3af2.html', servePublicSeoFile('google2a693f1cb06d3af2.html', 'text/html; charset=utf-8'));
+app.get('/sitemap.xml', servePublicSeoFile('sitemap.xml', 'application/xml; charset=utf-8'));
+app.get('/robots.txt', servePublicSeoFile('robots.txt', 'text/plain; charset=utf-8'));
+
 // Export app for Vercel Serverless Functions and standalone runner
 export default app;
 export { app };

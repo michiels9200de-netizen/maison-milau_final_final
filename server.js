@@ -13976,6 +13976,22 @@ app.get("/api/dossiers/:id/pdf", (req, res) => {
 });
 app.use("/images", express.static(path7.join(process.cwd(), "public/images")));
 app.use("/public/images", express.static(path7.join(process.cwd(), "public/images")));
+var servePublicSeoFile = (filename, contentType) => (req, res) => {
+  const candidates = [
+    path7.join(process.cwd(), "public", filename),
+    path7.join(process.cwd(), "dist", filename)
+  ];
+  const existing = candidates.find((p) => fs7.existsSync(p));
+  if (!existing) {
+    return res.status(404).send("Not found");
+  }
+  res.setHeader("Content-Type", contentType);
+  res.setHeader("Cache-Control", "public, max-age=3600");
+  return res.sendFile(existing);
+};
+app.get("/google2a693f1cb06d3af2.html", servePublicSeoFile("google2a693f1cb06d3af2.html", "text/html; charset=utf-8"));
+app.get("/sitemap.xml", servePublicSeoFile("sitemap.xml", "application/xml; charset=utf-8"));
+app.get("/robots.txt", servePublicSeoFile("robots.txt", "text/plain; charset=utf-8"));
 var server_default = app;
 async function startServer() {
   try {

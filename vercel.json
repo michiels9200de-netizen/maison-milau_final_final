@@ -9,7 +9,7 @@
       "destination": "/api"
     },
     {
-      "source": "/((?!api/.*).*)",
+      "source": "/((?!api/|sitemap\\.xml$|robots\\.txt$|google2a693f1cb06d3af2\\.html$).*)",
       "destination": "/index.html"
     }
   ]
