@@ -84,22 +84,22 @@ export const Header: React.FC<HeaderProps> = ({ currentPath, navigate }) => {
   return (
     <header className="sticky top-0 z-40 bg-[#F8F6F2]/95 backdrop-blur-md border-b border-stone-200/80 shadow-2xs">
       {/* Main Navigation Bar - First visible header element */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-1.5 sm:py-2 flex items-center justify-between gap-4 lg:gap-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between gap-3 lg:gap-5">
         {/* Brand Identity with Logo and Desktop Navigation */}
-        <div className="flex items-center gap-6 xl:gap-8 min-w-0">
+        <div className="flex items-center gap-4 lg:gap-6 xl:gap-8 min-w-0">
           <div
             onClick={() => handleNavClick('/')}
             className="cursor-pointer flex items-center select-none shrink-0"
           >
             <img
-              src="/images/logo1.png"
+              src="/images/logo-header.png"
               alt="Maison Milau Logo"
-              className="h-[60px] sm:h-[72px] lg:h-[80px] xl:h-[90px] w-auto max-w-none object-contain transition-all"
+              className="h-[52px] sm:h-[62px] lg:h-[68px] xl:h-[78px] w-auto max-w-none object-contain contrast-110 transition-all"
             />
           </div>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-5 xl:gap-6 text-sm font-medium text-stone-700 whitespace-nowrap">
+          <nav className="hidden lg:flex items-center gap-4 xl:gap-6 text-sm font-medium text-stone-700 whitespace-nowrap">
             <button
               onClick={() => handleNavClick('/')}
               className={`hover:text-stone-900 transition-colors ${

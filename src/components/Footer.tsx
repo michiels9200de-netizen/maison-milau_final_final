@@ -16,11 +16,13 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
         {/* Roastery Top Header Highlight with logo1.png */}
         <div className="border-b border-stone-800 pb-6 mb-8 flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="flex items-center gap-4">
-            <img
-              src="/images/logo1.png"
-              alt="Maison Milau Logo"
-              className="h-12 sm:h-14 w-auto object-contain brightness-110"
-            />
+            <div className="bg-[#F8F6F2] px-3.5 py-2 rounded-xl shadow-xs shrink-0">
+              <img
+                src="/images/logo.png"
+                alt="Maison Milau Logo"
+                className="h-16 sm:h-20 w-auto object-contain contrast-110"
+              />
+            </div>
             <div>
               <div className="text-xs font-semibold uppercase tracking-widest text-amber-400 mb-0.5">
                 {t('footer.atelier_title')}
