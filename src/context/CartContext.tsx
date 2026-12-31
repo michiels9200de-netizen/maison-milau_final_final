@@ -3,6 +3,7 @@ import { CartItem, PromotionCoupon } from '../types';
 import { useStock, AvailabilityInfo } from './StockContext';
 import { calculateSubscriptionMonthlyKg } from '../utils/cartAndRoastHelpers';
 import { SHOP_PRODUCTS } from '../data/shopData';
+import { trackAddToCart } from '../utils/analytics';
 
 const VALID_PRODUCT_IDS = new Set(SHOP_PRODUCTS.map((p) => p.id));
 
@@ -123,6 +124,14 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return updated;
       }
       return [...prev, { ...itemToAdd, quantity: qty }];
+    });
+    trackAddToCart({
+      productId: itemToAdd.productId,
+      productName: itemToAdd.productName,
+      variantWeight: itemToAdd.variantWeight,
+      unitPrice: itemToAdd.unitPrice,
+      quantity: qty,
+      purchaseType: itemToAdd.purchaseType,
     });
     setIsCartOpen(true);
   };

@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getRouteDefinition } from './data/sitemap';
+import { getSessionAttribution, trackPageView } from './utils/analytics';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { StockProvider } from './context/StockContext';
@@ -29,6 +30,7 @@ import { CookieBanner } from './components/CookieBanner';
 
 export default function App() {
   const { i18n } = useTranslation();
+  const hasTrackedInitialGaPageRef = useRef(false);
   const [currentPath, setCurrentPath] = useState<string>(() => {
     return window.location.pathname || '/';
   });
@@ -102,12 +104,26 @@ export default function App() {
       visitorKey = '';
     }
 
+    const attribution = getSessionAttribution();
+
     fetch('/api/analytics/visit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path, visitorId: visitorKey }),
+      body: JSON.stringify({
+        path,
+        visitorId: visitorKey,
+        source: attribution.source,
+        campaign: attribution.campaign,
+      }),
       keepalive: true,
     }).catch(() => {});
+
+    // Avoid duplicating the initial page_view sent by the inline gtag('config') snippet
+    if (hasTrackedInitialGaPageRef.current) {
+      trackPageView(path);
+    } else {
+      hasTrackedInitialGaPageRef.current = true;
+    }
   }, [currentPath]);
 
   // Dynamic per-route SEO metadata, canonical URL, robots directives, and html lang

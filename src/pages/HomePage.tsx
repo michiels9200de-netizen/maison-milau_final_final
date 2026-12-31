@@ -26,12 +26,17 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
         <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden select-none">
           {/* 1. Consistent Coffee Bean Hero Background Image */}
           <img
-            src={encodeURI('/images/hero background webshop en catalogus.jpg')}
+            src="/images/hero-background-webshop.webp"
             onError={(e) => {
-              (e.currentTarget as HTMLImageElement).src = coffeeBeansHeroBg;
+              const el = e.currentTarget as HTMLImageElement;
+              if (!el.dataset.fallback) {
+                el.dataset.fallback = '1';
+                el.src = coffeeBeansHeroBg;
+              }
             }}
             alt="Maison Milau Specialty Koffiebonen"
             aria-hidden="true"
+            decoding="async"
             className="w-full h-full object-cover object-center opacity-70 sm:opacity-75 scale-102 transition-transform duration-1000 ease-out"
           />
 
@@ -135,10 +140,18 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
             <div className="lg:col-span-5 flex flex-col justify-center">
               <div className="relative rounded-xl overflow-hidden shadow-2xl border border-stone-700/70 bg-stone-900 aspect-[3/2] w-full group ring-1 ring-amber-900/30">
                 <img
-                  src={encodeURI("/images/first homepage picture website.png")}
+                  src="/images/first-homepage-hero.webp"
+                  onError={(e) => {
+                    const el = e.currentTarget as HTMLImageElement;
+                    if (!el.dataset.fallback) {
+                      el.dataset.fallback = '1';
+                      el.src = encodeURI('/images/first homepage picture website.jpg');
+                    }
+                  }}
                   alt="Maison Milau specialty coffee micro-branderij en cupping atelier in Oudegem, Dendermonde, België"
                   className="w-full h-full object-cover rounded-xl transition-transform duration-500 group-hover:scale-105"
                   loading="eager"
+                  fetchPriority="high"
                   decoding="async"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent pointer-events-none" />

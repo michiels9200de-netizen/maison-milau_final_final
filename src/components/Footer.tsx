@@ -2,6 +2,7 @@ import React from 'react';
 import { Phone, Mail, MapPin, Instagram, Facebook, MessageCircle, Calendar } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CONFIG } from '../config';
+import { trackContactClick } from '../utils/analytics';
 
 interface FooterProps {
   navigate: (path: string) => void;
@@ -20,6 +21,8 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
               <img
                 src="/images/logo.png"
                 alt="Maison Milau Logo"
+                loading="lazy"
+                decoding="async"
                 className="h-16 sm:h-20 w-auto object-contain contrast-110"
               />
             </div>
@@ -41,6 +44,7 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
               href={CONFIG.whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => trackContactClick('whatsapp')}
               className="inline-flex items-center gap-2 bg-emerald-700 hover:bg-emerald-600 text-white px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors"
             >
               <MessageCircle className="w-4 h-4" />
@@ -104,6 +108,7 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
                   href={CONFIG.whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => trackContactClick('whatsapp')}
                   className="w-8 h-8 rounded-lg bg-[#25D366] flex items-center justify-center text-white shadow-xs hover:bg-[#20ba59] hover:scale-105 active:scale-95 transition-all"
                   aria-label="Chat direct via WhatsApp"
                   title="Chat direct via WhatsApp"
@@ -125,6 +130,7 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
                   href={CONFIG.atelierAddress.googleMapsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => trackContactClick('maps')}
                   className="text-amber-500 hover:text-amber-400 shrink-0 mt-0.5 transition-colors group flex items-center"
                   title="Open atelier locatie in Google Maps"
                 >
@@ -136,6 +142,7 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
                     href={CONFIG.atelierAddress.googleMapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => trackContactClick('maps')}
                     className="hover:text-stone-200 transition-colors"
                   >
                     {CONFIG.atelierAddress.street}, {CONFIG.atelierAddress.city}
@@ -145,6 +152,7 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
               <li className="flex items-start gap-2">
                 <a
                   href={`tel:${CONFIG.whatsappNumber}`}
+                  onClick={() => trackContactClick('phone')}
                   className="text-emerald-500 hover:text-emerald-400 shrink-0 mt-0.5 transition-colors group flex items-center"
                   title="Bel Maison Milau"
                 >
@@ -152,7 +160,11 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
                 </a>
                 <span>
                   <strong className="text-stone-300">{t('footer.phone_label')}:</strong><br />
-                  <a href={`tel:${CONFIG.whatsappNumber}`} className="hover:text-stone-200 transition-colors">
+                  <a
+                    href={`tel:${CONFIG.whatsappNumber}`}
+                    onClick={() => trackContactClick('phone')}
+                    className="hover:text-stone-200 transition-colors"
+                  >
                     +32 (0)467 77 37 66
                   </a>
                 </span>
@@ -160,6 +172,7 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
               <li className="flex items-start gap-2">
                 <a
                   href={`mailto:${CONFIG.supportEmail}`}
+                  onClick={() => trackContactClick('email')}
                   className="text-amber-500 hover:text-amber-400 shrink-0 mt-0.5 transition-colors group flex items-center"
                   title="Stuur een e-mail naar Maison Milau"
                 >
@@ -167,7 +180,11 @@ export const Footer: React.FC<FooterProps> = ({ navigate }) => {
                 </a>
                 <span>
                   <strong className="text-stone-300">{t('footer.email_label')}:</strong><br />
-                  <a href={`mailto:${CONFIG.supportEmail}`} className="hover:text-stone-200 transition-colors">
+                  <a
+                    href={`mailto:${CONFIG.supportEmail}`}
+                    onClick={() => trackContactClick('email')}
+                    className="hover:text-stone-200 transition-colors"
+                  >
                     {CONFIG.supportEmail}
                   </a>
                 </span>

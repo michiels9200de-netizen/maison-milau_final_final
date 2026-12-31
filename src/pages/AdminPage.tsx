@@ -67,6 +67,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
     allTime: { views: number; uniqueVisitors: number };
     dailyTrend: Array<{ date: string; label: string; views: number; uniqueVisitors: number }>;
     topPages: Array<{ path: string; views: number; share: number }>;
+    trafficSources?: Array<{ source: string; label: string; visits: number; share: number }>;
+    topCampaigns?: Array<{ campaign: string; source: string; label: string; visits: number }>;
     trackingSince: string | null;
   } | null>(null);
   const [stockSubTab, setStockSubTab] = useState<'products' | 'green' | 'capacities'>('products');
@@ -676,6 +678,83 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
                 ) : (
                   <div className="text-xs text-stone-400 italic py-8 text-center">
                     Nog geen paginabezoeken geregistreerd.
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {/* Traffic Sources (Google Ads, GBP, Organic, Social, Direct) */}
+              <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-xs">
+                <h3 className="text-sm font-bold text-stone-900 mb-1">Herkomst van bezoekers</h3>
+                <p className="text-xs text-stone-500 mb-4">
+                  Unieke dagbezoeken per kanaal (o.a. Google Ads via <code className="text-[11px] bg-stone-100 px-1 rounded">gclid</code>/UTM en Google Bedrijfsprofiel)
+                </p>
+                {visitorStats?.trafficSources && visitorStats.trafficSources.length > 0 ? (
+                  <div className="space-y-3">
+                    {visitorStats.trafficSources.map((src) => {
+                      const barColor =
+                        src.source === 'google_ads'
+                          ? 'bg-emerald-600'
+                          : src.source === 'google_gbp'
+                            ? 'bg-sky-600'
+                            : src.source === 'google_organic'
+                              ? 'bg-amber-600'
+                              : src.source === 'social'
+                                ? 'bg-violet-600'
+                                : 'bg-stone-500';
+                      return (
+                        <div key={src.source}>
+                          <div className="flex items-center justify-between text-xs mb-1">
+                            <span className="font-medium text-stone-800">{src.label}</span>
+                            <span className="text-stone-500 tabular-nums shrink-0">
+                              {src.visits} ({src.share}%)
+                            </span>
+                          </div>
+                          <div className="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${barColor}`}
+                              style={{ width: `${Math.max(4, src.share)}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="text-xs text-stone-400 italic py-6 text-center">
+                    Nieuwe bezoeken vanuit Google Ads, Google Zoeken en uw Bedrijfsprofiel verschijnen hier automatisch.
+                  </div>
+                )}
+              </div>
+
+              {/* Active Campaigns */}
+              <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-xs">
+                <h3 className="text-sm font-bold text-stone-900 mb-1">Campagnes & verwijzingen</h3>
+                <p className="text-xs text-stone-500 mb-4">
+                  Actieve UTM-campagnes (bijv. uit Google Ads of uw Google Bedrijfsprofiel-link)
+                </p>
+                {visitorStats?.topCampaigns && visitorStats.topCampaigns.length > 0 ? (
+                  <div className="divide-y divide-stone-100">
+                    {visitorStats.topCampaigns.map((c) => (
+                      <div key={`${c.source}-${c.campaign}`} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-stone-800 truncate">{c.campaign}</div>
+                          <div className="text-[11px] text-stone-500">{c.label}</div>
+                        </div>
+                        <span className="font-bold text-stone-900 tabular-nums shrink-0 bg-stone-100 px-2.5 py-1 rounded-full">
+                          {c.visits}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-xs text-stone-400 leading-relaxed bg-stone-50 border border-stone-200 rounded-xl p-4">
+                    <div className="font-semibold text-stone-700 mb-1">Tip voor uw Google Bedrijfsprofiel</div>
+                    Gebruik als websitelink in Google Bedrijfsprofiel:<br />
+                    <code className="block mt-1.5 text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded px-2 py-1 break-all">
+                      https://www.maison-milau.be/?utm_source=gbp&utm_medium=organic&utm_campaign=google-bedrijfsprofiel
+                    </code>
                   </div>
                 )}
               </div>

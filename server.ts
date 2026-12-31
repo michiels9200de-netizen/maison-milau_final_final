@@ -4497,10 +4497,15 @@ app.post('/api/analytics/visit', async (req: Request, res: Response) => {
     const userAgent = String(req.headers['user-agent'] || '');
     const visitorKey = rawVisitorId || `${forwardedIp}|${userAgent}`;
 
+    const rawSource = req.body?.source;
+    const rawCampaign = req.body?.campaign;
+
     await visitorStore.recordVisit({
       rawPath,
       visitorKey,
       userAgent,
+      rawSource,
+      rawCampaign,
     });
     res.json({ success: true });
   } catch {

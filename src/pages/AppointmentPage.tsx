@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Calendar, Clock, MapPin, CheckCircle, Coffee, Users, Send } from 'lucide-react';
 import { CONFIG } from '../config';
+import { trackGenerateLead } from '../utils/analytics';
 import coffeeBeansHeroBg from '../assets/images/coffee_beans_hero_bg.jpg';
 
 interface AppointmentPageProps {
@@ -45,6 +46,7 @@ export const AppointmentPage: React.FC<AppointmentPageProps> = ({ navigate }) =>
       if (data.success) {
         setStatus('success');
         setFeedback(data.message);
+        trackGenerateLead('appointment', { label: formData.appointmentType });
         if (data.emailStatus && (!data.emailStatus.customerSent || !data.emailStatus.adminSent)) {
           setEmailWarning(true);
         }

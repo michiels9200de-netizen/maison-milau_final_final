@@ -4,6 +4,7 @@ import { MediaPlaceholder } from '../components/MediaPlaceholder';
 import baristaEventsHero from '../assets/images/barista_events_hero.jpg';
 import coffeeBeansHeroBg from '../assets/images/coffee_beans_hero_bg.jpg';
 import { CoffeeBeanAtmosphere } from '../components/common/CoffeeBeanAtmosphere';
+import { trackGenerateLead } from '../utils/analytics';
 
 interface EventsPageProps {
   navigate: (path: string) => void;
@@ -59,6 +60,10 @@ export const EventsPage: React.FC<EventsPageProps> = ({ navigate }) => {
       if (res.success) {
         setFormStatus('success');
         setFormFeedback(res.message);
+        trackGenerateLead('event_quote', {
+          value: estimatedTotal,
+          label: formData.eventType,
+        });
       } else {
         setFormStatus('error');
         setFormFeedback(res.error || 'Er is een fout opgetreden.');

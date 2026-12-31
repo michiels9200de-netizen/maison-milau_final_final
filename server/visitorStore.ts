@@ -24,6 +24,20 @@ export interface TopPageStat {
   share: number; // 0..100
 }
 
+export interface TrafficSourceStat {
+  source: string;
+  label: string;
+  visits: number;
+  share: number; // 0..100
+}
+
+export interface CampaignStat {
+  campaign: string;
+  source: string;
+  label: string;
+  visits: number;
+}
+
 export interface VisitorStatsSummary {
   today: VisitorPeriodStats;
   last7Days: VisitorPeriodStats;
@@ -31,7 +45,44 @@ export interface VisitorStatsSummary {
   allTime: VisitorPeriodStats;
   dailyTrend: DailyVisitorPoint[];
   topPages: TopPageStat[];
+  trafficSources: TrafficSourceStat[];
+  topCampaigns: CampaignStat[];
   trackingSince: string | null;
+}
+
+const VALID_TRAFFIC_SOURCES = new Set([
+  'google_ads',
+  'google_gbp',
+  'google_organic',
+  'social',
+  'campaign',
+  'referral',
+  'direct',
+]);
+
+const TRAFFIC_SOURCE_LABELS: Record<string, string> = {
+  google_ads: 'Google Ads',
+  google_gbp: 'Google Bedrijfsprofiel',
+  google_organic: 'Google Zoeken (Organisch)',
+  social: 'Social media',
+  campaign: 'Overige campagnes',
+  referral: 'Verwijzingen',
+  direct: 'Direct bezoek',
+};
+
+function normalizeSource(raw: unknown): string {
+  if (typeof raw !== 'string') return 'direct';
+  const clean = raw.trim().toLowerCase();
+  return VALID_TRAFFIC_SOURCES.has(clean) ? clean : 'direct';
+}
+
+function normalizeCampaign(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._\-\/]/g, '')
+    .slice(0, 64);
 }
 
 const isVercelRuntime = Boolean(
@@ -181,6 +232,16 @@ export class VisitorStore {
               path VARCHAR(160) PRIMARY KEY,
               views INTEGER NOT NULL DEFAULT 0
             );
+            CREATE TABLE IF NOT EXISTS public.visitor_sources (
+              source VARCHAR(40) PRIMARY KEY,
+              visits INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS public.visitor_campaigns (
+              campaign VARCHAR(80) NOT NULL,
+              source VARCHAR(40) NOT NULL,
+              visits INTEGER NOT NULL DEFAULT 0,
+              PRIMARY KEY (campaign, source)
+            );
           `);
         } else if (this.sqliteDb) {
           this.sqliteDb.exec(`
@@ -201,6 +262,16 @@ export class VisitorStore {
             CREATE TABLE IF NOT EXISTS visitor_pages (
               path TEXT PRIMARY KEY,
               views INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS visitor_sources (
+              source TEXT PRIMARY KEY,
+              visits INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS visitor_campaigns (
+              campaign TEXT NOT NULL,
+              source TEXT NOT NULL,
+              visits INTEGER NOT NULL DEFAULT 0,
+              PRIMARY KEY (campaign, source)
             );
           `);
         }
@@ -223,6 +294,8 @@ export class VisitorStore {
     rawPath: unknown;
     visitorKey: string;
     userAgent?: string;
+    rawSource?: unknown;
+    rawCampaign?: unknown;
   }): Promise<boolean> {
     const cleanPath = normalizePath(options.rawPath);
     if (!cleanPath) return false;
@@ -233,6 +306,8 @@ export class VisitorStore {
     const dateKey = getBrusselsDateKey();
     const dailyHash = hashVisitorIdentifier(options.visitorKey, dateKey);
     const allTimeHash = hashVisitorIdentifier(options.visitorKey, 'global');
+    const cleanSource = normalizeSource(options.rawSource);
+    const cleanCampaign = normalizeCampaign(options.rawCampaign);
 
     try {
       if (this.mode === 'postgres' && this.pgPool) {
@@ -264,6 +339,23 @@ export class VisitorStore {
            ON CONFLICT (path) DO UPDATE SET views = public.visitor_pages.views + 1`,
           [cleanPath]
         );
+
+        if (isNewDailyUnique) {
+          await this.pgPool.query(
+            `INSERT INTO public.visitor_sources (source, visits)
+             VALUES ($1, 1)
+             ON CONFLICT (source) DO UPDATE SET visits = public.visitor_sources.visits + 1`,
+            [cleanSource]
+          );
+          if (cleanCampaign) {
+            await this.pgPool.query(
+              `INSERT INTO public.visitor_campaigns (campaign, source, visits)
+               VALUES ($1, $2, 1)
+               ON CONFLICT (campaign, source) DO UPDATE SET visits = public.visitor_campaigns.visits + 1`,
+              [cleanCampaign, cleanSource]
+            );
+          }
+        }
         return true;
       }
 
@@ -295,6 +387,25 @@ export class VisitorStore {
              ON CONFLICT(path) DO UPDATE SET views = views + 1`
           )
           .run(cleanPath);
+
+        if (isNewDailyUnique) {
+          this.sqliteDb
+            .prepare(
+              `INSERT INTO visitor_sources (source, visits)
+               VALUES (?, 1)
+               ON CONFLICT(source) DO UPDATE SET visits = visits + 1`
+            )
+            .run(cleanSource);
+          if (cleanCampaign) {
+            this.sqliteDb
+              .prepare(
+                `INSERT INTO visitor_campaigns (campaign, source, visits)
+                 VALUES (?, ?, 1)
+                 ON CONFLICT(campaign, source) DO UPDATE SET visits = visits + 1`
+              )
+              .run(cleanCampaign, cleanSource);
+          }
+        }
         return true;
       }
     } catch (err: any) {
@@ -314,14 +425,18 @@ export class VisitorStore {
 
     let dailyRows: Array<{ date_key: string; views: number; unique_visitors: number }> = [];
     let pageRows: Array<{ path: string; views: number }> = [];
+    let sourceRows: Array<{ source: string; visits: number }> = [];
+    let campaignRows: Array<{ campaign: string; source: string; visits: number }> = [];
     let allTimeUniqueCount = 0;
 
     try {
       if (this.mode === 'postgres' && this.pgPool) {
-        const [dRes, pRes, uRes] = await Promise.all([
+        const [dRes, pRes, uRes, sRes, cRes] = await Promise.all([
           this.pgPool.query('SELECT date_key, views, unique_visitors FROM public.visitor_daily ORDER BY date_key ASC'),
           this.pgPool.query('SELECT path, views FROM public.visitor_pages ORDER BY views DESC LIMIT 8'),
           this.pgPool.query('SELECT COUNT(*)::int AS cnt FROM public.visitor_all_time_uniques'),
+          this.pgPool.query('SELECT source, visits FROM public.visitor_sources ORDER BY visits DESC LIMIT 10'),
+          this.pgPool.query('SELECT campaign, source, visits FROM public.visitor_campaigns ORDER BY visits DESC LIMIT 8'),
         ]);
         dailyRows = dRes.rows.map((r: any) => ({
           date_key: String(r.date_key),
@@ -331,6 +446,15 @@ export class VisitorStore {
         pageRows = pRes.rows.map((r: any) => ({
           path: String(r.path),
           views: Number(r.views) || 0,
+        }));
+        sourceRows = sRes.rows.map((r: any) => ({
+          source: String(r.source),
+          visits: Number(r.visits) || 0,
+        }));
+        campaignRows = cRes.rows.map((r: any) => ({
+          campaign: String(r.campaign),
+          source: String(r.source),
+          visits: Number(r.visits) || 0,
         }));
         allTimeUniqueCount = Number(uRes.rows[0]?.cnt) || 0;
       } else if (this.sqliteDb) {
@@ -350,6 +474,23 @@ export class VisitorStore {
         ).map((r) => ({
           path: String(r.path),
           views: Number(r.views) || 0,
+        }));
+        sourceRows = (
+          this.sqliteDb
+            .prepare('SELECT source, visits FROM visitor_sources ORDER BY visits DESC LIMIT 10')
+            .all() as any[]
+        ).map((r) => ({
+          source: String(r.source),
+          visits: Number(r.visits) || 0,
+        }));
+        campaignRows = (
+          this.sqliteDb
+            .prepare('SELECT campaign, source, visits FROM visitor_campaigns ORDER BY visits DESC LIMIT 8')
+            .all() as any[]
+        ).map((r) => ({
+          campaign: String(r.campaign),
+          source: String(r.source),
+          visits: Number(r.visits) || 0,
         }));
         const uRow = this.sqliteDb.prepare('SELECT COUNT(*) AS cnt FROM visitor_all_time_uniques').get() as any;
         allTimeUniqueCount = Number(uRow?.cnt) || 0;
@@ -396,6 +537,21 @@ export class VisitorStore {
       share: Math.round((r.views / totalPageViewsForShare) * 100),
     }));
 
+    const totalSourceVisits = sourceRows.reduce((acc, r) => acc + r.visits, 0) || 1;
+    const trafficSources: TrafficSourceStat[] = sourceRows.map((r) => ({
+      source: r.source,
+      label: TRAFFIC_SOURCE_LABELS[r.source] || r.source,
+      visits: r.visits,
+      share: Math.round((r.visits / totalSourceVisits) * 100),
+    }));
+
+    const topCampaigns: CampaignStat[] = campaignRows.map((r) => ({
+      campaign: r.campaign,
+      source: r.source,
+      label: TRAFFIC_SOURCE_LABELS[r.source] || r.source,
+      visits: r.visits,
+    }));
+
     return {
       today: {
         views: todayRow?.views || 0,
@@ -415,6 +571,8 @@ export class VisitorStore {
       },
       dailyTrend,
       topPages,
+      trafficSources,
+      topCampaigns,
       trackingSince: dailyRows.length > 0 ? dailyRows[0].date_key : null,
     };
   }

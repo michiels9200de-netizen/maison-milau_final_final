@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useCart } from '../context/CartContext';
+import { trackBeginCheckout, trackPurchase } from '../utils/analytics';
 import { useAuth } from '../context/AuthContext';
 import { ShieldCheck, Truck, ArrowLeft, CheckCircle2, Lock, CreditCard, Info, AlertCircle, ExternalLink, RefreshCw } from 'lucide-react';
 import { CONFIG } from '../config';
@@ -191,6 +192,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
         setPaymentStatusBanner(null);
         setEmailStatus(data.emailStatus || null);
         setOrderComplete(data.order);
+        trackPurchase({
+          id: data.order.id,
+          total: data.order.total,
+          shippingCost: data.order.shippingCost,
+          vatAmount: data.order.vatAmount,
+          discountCode: data.order.discountCode,
+          items: data.order.items,
+        });
         clearCart();
         setIsVerifyingPayment(false);
         window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
@@ -305,6 +314,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
       setErrorMessage(
         'We hebben geen bestelreferentie ontvangen bij het terugkeren van Mollie. Controleer uw bestelgeschiedenis in Mijn Account.'
       );
+    } else if (items.length > 0) {
+      trackBeginCheckout(items, subtotal - discountAmount + shippingCost, discountCode);
     }
   }, []);
 
@@ -428,6 +439,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
         clearStoredPendingCheckout();
         setEmailStatus(data.emailStatus || null);
         setOrderComplete(data.data);
+        trackPurchase({
+          id: data.data.id,
+          total: data.data.total,
+          shippingCost: data.data.shippingCost,
+          vatAmount: data.data.vatAmount,
+          discountCode: data.data.discountCode,
+          items: data.data.items,
+        });
         clearCart();
       }
     } catch (err: any) {

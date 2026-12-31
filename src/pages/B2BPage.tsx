@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Building2, Calculator, Coffee, CheckCircle, ArrowRight, Send, Gift, Layers, ChevronDown } from 'lucide-react';
 import { CONFIG } from '../config';
+import { trackGenerateLead } from '../utils/analytics';
 import { MediaPlaceholder } from '../components/MediaPlaceholder';
 import coffeeBeansHeroBg from '../assets/images/coffee_beans_hero_bg.jpg';
 import { CoffeeBeanAtmosphere } from '../components/common/CoffeeBeanAtmosphere';
@@ -56,6 +57,7 @@ export const B2BPage: React.FC<B2BPageProps> = ({ navigate }) => {
       if (result.success) {
         setFormStatus('success');
         setFormFeedback(result.message);
+        trackGenerateLead('b2b_quote', { label: `${formData.sector} - ${formData.requestType}` });
       } else {
         setFormStatus('error');
         setFormFeedback(result.error || 'Er is een fout opgetreden.');
