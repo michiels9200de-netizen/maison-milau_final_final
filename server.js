@@ -14111,6 +14111,7 @@ var servePublicSeoFile = (filename, contentType) => (req, res) => {
 };
 app.get("/sitemap.xml", servePublicSeoFile("sitemap.xml", "application/xml; charset=utf-8"));
 app.get("/robots.txt", servePublicSeoFile("robots.txt", "text/plain; charset=utf-8"));
+app.get("/google-merchant-feed.xml", servePublicSeoFile("google-merchant-feed.xml", "application/xml; charset=utf-8"));
 var server_default = app;
 async function startServer() {
   try {

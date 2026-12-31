@@ -5122,6 +5122,7 @@ const servePublicSeoFile = (filename: string, contentType: string) => (req: Requ
 };
 app.get('/sitemap.xml', servePublicSeoFile('sitemap.xml', 'application/xml; charset=utf-8'));
 app.get('/robots.txt', servePublicSeoFile('robots.txt', 'text/plain; charset=utf-8'));
+app.get('/google-merchant-feed.xml', servePublicSeoFile('google-merchant-feed.xml', 'application/xml; charset=utf-8'));
 
 // Export app for Vercel Serverless Functions and standalone runner
 export default app;

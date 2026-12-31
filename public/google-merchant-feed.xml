@@ -1,0 +1,484 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">
+  <channel>
+    <title>Maison Milau · Specialty Coffee Roastery Belgium</title>
+    <link>https://www.maison-milau.be/webshop</link>
+    <description>Ambachtelijk vers gebrande single origin specialty koffiebonen (SCA 85.5–89.0) uit Oudegem, Dendermonde (België). Beschikbaar in 150g, 250g en 500g.</description>
+
+    <!-- 1. Rwanda Muyongwe – Gakenke (Fully Washed A+) -->
+    <item>
+      <g:id>MM-SO-RWA-150G</g:id>
+      <g:item_group_id>MM-SO-RWA</g:item_group_id>
+      <g:title>Rwanda Muyongwe – Gakenke (Fully Washed A+) – 150g Specialty Koffiebonen</g:title>
+      <g:description>Verfijnde en heldere Oost-Afrikaanse specialty koffie uit het Gakenke-district (Rwanda), SCA cupping score 86,5–87,5. Smaaktonen van rode bes, sinaasappelzest, zwarte thee en honing. Vers gebrand in Oudegem, België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-rwanda-muyongwe</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/rwanda-muyongwe.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>5.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-RWA-150G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>150 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+    <item>
+      <g:id>MM-SO-RWA-250G</g:id>
+      <g:item_group_id>MM-SO-RWA</g:item_group_id>
+      <g:title>Rwanda Muyongwe – Gakenke (Fully Washed A+) – 250g Specialty Koffiebonen</g:title>
+      <g:description>Verfijnde en heldere Oost-Afrikaanse specialty koffie uit het Gakenke-district (Rwanda), SCA cupping score 86,5–87,5. Smaaktonen van rode bes, sinaasappelzest, zwarte thee en honing. Vers gebrand in Oudegem, België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-rwanda-muyongwe</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/rwanda-muyongwe.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>8.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-RWA-250G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>250 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+    <item>
+      <g:id>MM-SO-RWA-500G</g:id>
+      <g:item_group_id>MM-SO-RWA</g:item_group_id>
+      <g:title>Rwanda Muyongwe – Gakenke (Fully Washed A+) – 500g Specialty Koffiebonen</g:title>
+      <g:description>Verfijnde en heldere Oost-Afrikaanse specialty koffie uit het Gakenke-district (Rwanda), SCA cupping score 86,5–87,5. Smaaktonen van rode bes, sinaasappelzest, zwarte thee en honing. Vers gebrand in Oudegem, België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-rwanda-muyongwe</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/rwanda-muyongwe.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>15.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-RWA-500G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>500 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+
+    <!-- 2. Ethiopia Washed Sidamo Shentawene G1 -->
+    <item>
+      <g:id>MM-SO-ETH-150G</g:id>
+      <g:item_group_id>MM-SO-ETH</g:item_group_id>
+      <g:title>Ethiopia Washed Sidamo Shentawene G1 – 150g Specialty Koffiebonen</g:title>
+      <g:description>Klassieke, florale Grade 1 specialty koffie uit Sidamo, Ethiopië (SCA 87,5–88,5). Elegante, thee-achtige structuur met tonen van jasmijn, bergamot, rijpe perzik en witte druif. Vers gebrand in België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-ethiopia-sidamo-shentawene</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/ethiopia-sidamo.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>5.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-ETH-150G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>150 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+    <item>
+      <g:id>MM-SO-ETH-250G</g:id>
+      <g:item_group_id>MM-SO-ETH</g:item_group_id>
+      <g:title>Ethiopia Washed Sidamo Shentawene G1 – 250g Specialty Koffiebonen</g:title>
+      <g:description>Klassieke, florale Grade 1 specialty koffie uit Sidamo, Ethiopië (SCA 87,5–88,5). Elegante, thee-achtige structuur met tonen van jasmijn, bergamot, rijpe perzik en witte druif. Vers gebrand in België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-ethiopia-sidamo-shentawene</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/ethiopia-sidamo.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>8.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-ETH-250G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>250 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+    <item>
+      <g:id>MM-SO-ETH-500G</g:id>
+      <g:item_group_id>MM-SO-ETH</g:item_group_id>
+      <g:title>Ethiopia Washed Sidamo Shentawene G1 – 500g Specialty Koffiebonen</g:title>
+      <g:description>Klassieke, florale Grade 1 specialty koffie uit Sidamo, Ethiopië (SCA 87,5–88,5). Elegante, thee-achtige structuur met tonen van jasmijn, bergamot, rijpe perzik en witte druif. Vers gebrand in België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-ethiopia-sidamo-shentawene</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/ethiopia-sidamo.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>15.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-ETH-500G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>500 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+
+    <!-- 3. Thailand – Beanspire – Khun Lao (Anaerobic Natural) -->
+    <item>
+      <g:id>MM-SO-THA-150G</g:id>
+      <g:item_group_id>MM-SO-THA</g:item_group_id>
+      <g:title>Thailand – Beanspire – Khun Lao (Anaerobic Natural) – 150g Specialty Koffiebonen</g:title>
+      <g:description>Avontuurlijke en zeldzame specialty koffie uit Noord-Thailand door Beanspire (SCA 86,5–88,0). Anaerobe natuurlijke fermentatie met tonen van rijpe aardbei, mango, rum en melkchocolade. Vers gebrand in België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-thailand-khun-lao</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/thailand-khun-lao.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>5.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-THA-150G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>150 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+    <item>
+      <g:id>MM-SO-THA-250G</g:id>
+      <g:item_group_id>MM-SO-THA</g:item_group_id>
+      <g:title>Thailand – Beanspire – Khun Lao (Anaerobic Natural) – 250g Specialty Koffiebonen</g:title>
+      <g:description>Avontuurlijke en zeldzame specialty koffie uit Noord-Thailand door Beanspire (SCA 86,5–88,0). Anaerobe natuurlijke fermentatie met tonen van rijpe aardbei, mango, rum en melkchocolade. Vers gebrand in België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-thailand-khun-lao</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/thailand-khun-lao.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>8.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-THA-250G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>250 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+    <item>
+      <g:id>MM-SO-THA-500G</g:id>
+      <g:item_group_id>MM-SO-THA</g:item_group_id>
+      <g:title>Thailand – Beanspire – Khun Lao (Anaerobic Natural) – 500g Specialty Koffiebonen</g:title>
+      <g:description>Avontuurlijke en zeldzame specialty koffie uit Noord-Thailand door Beanspire (SCA 86,5–88,0). Anaerobe natuurlijke fermentatie met tonen van rijpe aardbei, mango, rum en melkchocolade. Vers gebrand in België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-thailand-khun-lao</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/thailand-khun-lao.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>15.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-THA-500G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>500 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+
+    <!-- 4. Uganda Zombo – Jukia Microstation (72hr Fermented Natural) -->
+    <item>
+      <g:id>MM-SO-UGA-150G</g:id>
+      <g:item_group_id>MM-SO-UGA</g:item_group_id>
+      <g:title>Uganda Zombo – Jukia Microstation (72hr Fermented Natural) – 150g Specialty Koffiebonen</g:title>
+      <g:description>Karaktervolle micro-lot uit het Zombo-district in Oeganda (SCA 86,0–87,0). 72 uur gefermenteerde natural met volle body en tonen van donkere kers, pruim, cacaonibs en rode wijn. Vers gebrand in België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-uganda-zombo-jukia</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/uganda-zombo.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>5.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-UGA-150G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>150 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+    <item>
+      <g:id>MM-SO-UGA-250G</g:id>
+      <g:item_group_id>MM-SO-UGA</g:item_group_id>
+      <g:title>Uganda Zombo – Jukia Microstation (72hr Fermented Natural) – 250g Specialty Koffiebonen</g:title>
+      <g:description>Karaktervolle micro-lot uit het Zombo-district in Oeganda (SCA 86,0–87,0). 72 uur gefermenteerde natural met volle body en tonen van donkere kers, pruim, cacaonibs en rode wijn. Vers gebrand in België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-uganda-zombo-jukia</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/uganda-zombo.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>8.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-UGA-250G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>250 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+    <item>
+      <g:id>MM-SO-UGA-500G</g:id>
+      <g:item_group_id>MM-SO-UGA</g:item_group_id>
+      <g:title>Uganda Zombo – Jukia Microstation (72hr Fermented Natural) – 500g Specialty Koffiebonen</g:title>
+      <g:description>Karaktervolle micro-lot uit het Zombo-district in Oeganda (SCA 86,0–87,0). 72 uur gefermenteerde natural met volle body en tonen van donkere kers, pruim, cacaonibs en rode wijn. Vers gebrand in België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-uganda-zombo-jukia</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/uganda-zombo.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>15.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-UGA-500G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>500 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+
+    <!-- 5. Indonesië – Frinsa Collective -->
+    <item>
+      <g:id>MM-SO-IDN-150G</g:id>
+      <g:item_group_id>MM-SO-IDN</g:item_group_id>
+      <g:title>Indonesië – Frinsa Collective – 150g Specialty Koffiebonen</g:title>
+      <g:description>Volle, romige single origin specialty koffie van het Frinsa Collective uit West-Java (SCA 85,5–86,5). Warme kruidigheid met tonen van kruidnagel, donkere chocolade, bruine suiker en gedroogde vijg. Vers gebrand in België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-indonesia-frinsa</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/indonesia-frinsa.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>5.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-IDN-150G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>150 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+    <item>
+      <g:id>MM-SO-IDN-250G</g:id>
+      <g:item_group_id>MM-SO-IDN</g:item_group_id>
+      <g:title>Indonesië – Frinsa Collective – 250g Specialty Koffiebonen</g:title>
+      <g:description>Volle, romige single origin specialty koffie van het Frinsa Collective uit West-Java (SCA 85,5–86,5). Warme kruidigheid met tonen van kruidnagel, donkere chocolade, bruine suiker en gedroogde vijg. Vers gebrand in België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-indonesia-frinsa</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/indonesia-frinsa.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>8.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-IDN-250G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>250 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+    <item>
+      <g:id>MM-SO-IDN-500G</g:id>
+      <g:item_group_id>MM-SO-IDN</g:item_group_id>
+      <g:title>Indonesië – Frinsa Collective – 500g Specialty Koffiebonen</g:title>
+      <g:description>Volle, romige single origin specialty koffie van het Frinsa Collective uit West-Java (SCA 85,5–86,5). Warme kruidigheid met tonen van kruidnagel, donkere chocolade, bruine suiker en gedroogde vijg. Vers gebrand in België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-indonesia-frinsa</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/indonesia-frinsa.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>15.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-IDN-500G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>500 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+
+    <!-- 6. Kenya AB Murue Kavutiri -->
+    <item>
+      <g:id>MM-SO-KEN-150G</g:id>
+      <g:item_group_id>MM-SO-KEN</g:item_group_id>
+      <g:title>Kenya AB Murue Kavutiri – 150g Specialty Koffiebonen</g:title>
+      <g:description>Sprankelende gewassen AB-koffie uit Embu County, Kenia (SCA 87,0–88,0). Iconische smaaktonen van zwarte bes (cassis), grapefruit, rabarber en rietsuiker. Vers gebrand in Oudegem, België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-kenya-murue-kavutiri</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/kenya-murue.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>5.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-KEN-150G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>150 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+    <item>
+      <g:id>MM-SO-KEN-250G</g:id>
+      <g:item_group_id>MM-SO-KEN</g:item_group_id>
+      <g:title>Kenya AB Murue Kavutiri – 250g Specialty Koffiebonen</g:title>
+      <g:description>Sprankelende gewassen AB-koffie uit Embu County, Kenia (SCA 87,0–88,0). Iconische smaaktonen van zwarte bes (cassis), grapefruit, rabarber en rietsuiker. Vers gebrand in Oudegem, België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-kenya-murue-kavutiri</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/kenya-murue.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>8.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-KEN-250G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>250 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+    <item>
+      <g:id>MM-SO-KEN-500G</g:id>
+      <g:item_group_id>MM-SO-KEN</g:item_group_id>
+      <g:title>Kenya AB Murue Kavutiri – 500g Specialty Koffiebonen</g:title>
+      <g:description>Sprankelende gewassen AB-koffie uit Embu County, Kenia (SCA 87,0–88,0). Iconische smaaktonen van zwarte bes (cassis), grapefruit, rabarber en rietsuiker. Vers gebrand in Oudegem, België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-kenya-murue-kavutiri</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/kenya-murue.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>15.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-KEN-500G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>500 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+
+    <!-- 7. Colombia Pink Bourbon Natural – Pachamama Rituals -->
+    <item>
+      <g:id>MM-SO-COL-150G</g:id>
+      <g:item_group_id>MM-SO-COL</g:item_group_id>
+      <g:title>Colombia Pink Bourbon Natural – Pachamama Rituals – 150g Specialty Koffiebonen</g:title>
+      <g:description>Zeldzame Pink Bourbon natural specialty koffie uit Colombia door Pachamama Rituals (SCA 88,0–89,0). Tropisch fruitige tonen van passievrucht, framboos, rozenbottel en romige karamel. Vers gebrand in België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-colombia-pink-bourbon</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/colombia-pink-bourbon.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>5.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-COL-150G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>150 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+    <item>
+      <g:id>MM-SO-COL-250G</g:id>
+      <g:item_group_id>MM-SO-COL</g:item_group_id>
+      <g:title>Colombia Pink Bourbon Natural – Pachamama Rituals – 250g Specialty Koffiebonen</g:title>
+      <g:description>Zeldzame Pink Bourbon natural specialty koffie uit Colombia door Pachamama Rituals (SCA 88,0–89,0). Tropisch fruitige tonen van passievrucht, framboos, rozenbottel en romige karamel. Vers gebrand in België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-colombia-pink-bourbon</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/colombia-pink-bourbon.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>8.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-COL-250G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>250 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+    <item>
+      <g:id>MM-SO-COL-500G</g:id>
+      <g:item_group_id>MM-SO-COL</g:item_group_id>
+      <g:title>Colombia Pink Bourbon Natural – Pachamama Rituals – 500g Specialty Koffiebonen</g:title>
+      <g:description>Zeldzame Pink Bourbon natural specialty koffie uit Colombia door Pachamama Rituals (SCA 88,0–89,0). Tropisch fruitige tonen van passievrucht, framboos, rozenbottel en romige karamel. Vers gebrand in België.</g:description>
+      <g:link>https://www.maison-milau.be/webshop?product=so-colombia-pink-bourbon</g:link>
+      <g:image_link>https://www.maison-milau.be/images/merchant/colombia-pink-bourbon.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>15.00 EUR</g:price>
+      <g:brand>Maison Milau</g:brand>
+      <g:condition>new</g:condition>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:mpn>MM-SO-COL-500G</g:mpn>
+      <g:google_product_category>1868</g:google_product_category>
+      <g:product_type>Specialty Coffee &gt; Single Origin Koffiebonen</g:product_type>
+      <g:shipping_weight>500 g</g:shipping_weight>
+      <g:shipping>
+        <g:country>BE</g:country>
+        <g:service>Standaard verzending België (gratis vanaf €45 en in Groot Dendermonde 9200)</g:service>
+        <g:price>4.95 EUR</g:price>
+      </g:shipping>
+    </item>
+  </channel>
+</rss>
