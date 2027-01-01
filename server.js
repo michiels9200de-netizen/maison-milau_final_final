@@ -14114,6 +14114,56 @@ app.get("/robots.txt", servePublicSeoFile("robots.txt", "text/plain; charset=utf
 app.get("/google-merchant-feed.xml", servePublicSeoFile("google-merchant-feed.xml", "application/xml; charset=utf-8"));
 app.get("/llms.txt", servePublicSeoFile("llms.txt", "text/plain; charset=utf-8"));
 app.get("/manifest.webmanifest", servePublicSeoFile("manifest.webmanifest", "application/manifest+json; charset=utf-8"));
+var INDEXNOW_KEY = "7c28edeb64804dbca2503f9d7f12f650";
+var INDEXNOW_HOST = "www.maison-milau.be";
+var INDEXNOW_KEY_URL = `https://${INDEXNOW_HOST}/${INDEXNOW_KEY}.txt`;
+var INDEXNOW_PUBLIC_URLS = [
+  `https://${INDEXNOW_HOST}/`,
+  `https://${INDEXNOW_HOST}/webshop`,
+  `https://${INDEXNOW_HOST}/koffiegids`,
+  `https://${INDEXNOW_HOST}/kantoor-en-horeca`,
+  `https://${INDEXNOW_HOST}/events`,
+  `https://${INDEXNOW_HOST}/over-ons`,
+  `https://${INDEXNOW_HOST}/faq`,
+  `https://${INDEXNOW_HOST}/afspraakplanner`,
+  `https://${INDEXNOW_HOST}/shipping`,
+  `https://${INDEXNOW_HOST}/privacy`,
+  `https://${INDEXNOW_HOST}/terms`,
+  `https://${INDEXNOW_HOST}/cookies`
+];
+app.get(`/${INDEXNOW_KEY}.txt`, servePublicSeoFile(`${INDEXNOW_KEY}.txt`, "text/plain; charset=utf-8"));
+app.post("/api/admin/indexnow/submit", async (req, res) => {
+  try {
+    const user = await getAuthenticatedUserAsync(req);
+    const isAdmin = user && (user.role === "store_admin" || user.role === "admin" || String(user.email || "").toLowerCase() === "admin@maison-milau.be");
+    if (!isAdmin) {
+      return res.status(401).json({ success: false, error: "Beheerderstoegang vereist." });
+    }
+    const indexNowRes = await fetch("https://api.indexnow.org/IndexNow", {
+      method: "POST",
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+      body: JSON.stringify({
+        host: INDEXNOW_HOST,
+        key: INDEXNOW_KEY,
+        keyLocation: INDEXNOW_KEY_URL,
+        urlList: INDEXNOW_PUBLIC_URLS
+      })
+    });
+    const ok = indexNowRes.status === 200 || indexNowRes.status === 202;
+    const responseText = await indexNowRes.text().catch(() => "");
+    return res.status(ok ? 200 : 502).json({
+      success: ok,
+      status: indexNowRes.status,
+      submittedCount: INDEXNOW_PUBLIC_URLS.length,
+      message: ok ? `${INDEXNOW_PUBLIC_URLS.length} URL's succesvol ingediend bij IndexNow (HTTP ${indexNowRes.status}).` : `IndexNow gaf HTTP ${indexNowRes.status} terug. Controleer of ${INDEXNOW_KEY_URL} live bereikbaar is op uw domein.${responseText ? ` (${responseText.slice(0, 120)})` : ""}`
+    });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      error: err?.message || "Kon IndexNow niet bereiken."
+    });
+  }
+});
 var SERVER_SEO_ROUTES = {
   "/": {
     title: "Maison Milau \xB7 Specialty Coffee Roastery Belgium & Oudegem",

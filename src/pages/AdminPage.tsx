@@ -87,6 +87,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
   const [emailConfig, setEmailConfig] = useState<any>(null);
   const [isSendingTestEmail, setIsSendingTestEmail] = useState<boolean>(false);
   const [testEmailFeedback, setTestEmailFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const [isSubmittingIndexNow, setIsSubmittingIndexNow] = useState<boolean>(false);
+  const [indexNowFeedback, setIndexNowFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [b2bQuotes, setB2bQuotes] = useState<any[]>([]);
   const [eventQuotes, setEventQuotes] = useState<any[]>([]);
   const [appointments, setAppointments] = useState<any[]>([]);
@@ -758,6 +760,52 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
                   </div>
                 )}
               </div>
+            </div>
+
+            {/* IndexNow Instant Search Engine Submission */}
+            <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-sm font-bold text-stone-900">IndexNow (Bing, DuckDuckGo, Yahoo &amp; AI-zoekmachines)</h3>
+                <p className="text-xs text-stone-500 mt-1 leading-relaxed">
+                  Sleutelbestand actief op{' '}
+                  <code className="text-[11px] bg-stone-100 px-1.5 py-0.5 rounded text-stone-700">
+                    /7c28edeb64804dbca2503f9d7f12f650.txt
+                  </code>
+                  . Klik na publicatie om alle 12 publieke URL's in één keer in te dienen bij IndexNow.
+                </p>
+                {indexNowFeedback && (
+                  <p className={`text-xs font-medium mt-2 ${indexNowFeedback.ok ? 'text-emerald-700' : 'text-amber-700'}`}>
+                    {indexNowFeedback.message}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={isSubmittingIndexNow}
+                onClick={async () => {
+                  setIsSubmittingIndexNow(true);
+                  setIndexNowFeedback(null);
+                  try {
+                    const token = localStorage.getItem('mm_auth_token') || localStorage.getItem('milau_token');
+                    const res = await fetch('/api/admin/indexnow/submit', {
+                      method: 'POST',
+                      headers: token ? { Authorization: `Bearer ${token}` } : {},
+                    });
+                    const data = await res.json();
+                    setIndexNowFeedback({
+                      ok: Boolean(data.success),
+                      message: data.message || data.error || 'Onbekende reactie van IndexNow.',
+                    });
+                  } catch {
+                    setIndexNowFeedback({ ok: false, message: 'Kon geen verbinding maken met de server.' });
+                  } finally {
+                    setIsSubmittingIndexNow(false);
+                  }
+                }}
+                className="shrink-0 bg-amber-900 hover:bg-amber-800 disabled:bg-stone-400 text-white px-4 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+              >
+                {isSubmittingIndexNow ? 'Indienen...' : "URL's indienen bij IndexNow"}
+              </button>
             </div>
           </div>
         )}
