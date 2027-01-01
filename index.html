@@ -435,5 +435,25 @@
     </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+
+    <!-- Google Klantenreviews-badge (Merchant Center ID 5949441237) -->
+    <script id="merchantWidgetScript" src="https://www.gstatic.com/shopping/merchant/merchantwidget.js" defer></script>
+    <script>
+      (function () {
+        function initMerchantWidget() {
+          if (window.merchantwidget && typeof window.merchantwidget.start === 'function') {
+            window.merchantwidget.start({
+              merchant_id: 5949441237,
+              position: 'LEFT_BOTTOM',
+              region: 'BE'
+            });
+          }
+        }
+        var scriptEl = document.getElementById('merchantWidgetScript');
+        if (scriptEl) {
+          scriptEl.addEventListener('load', initMerchantWidget);
+        }
+      })();
+    </script>
   </body>
 </html>

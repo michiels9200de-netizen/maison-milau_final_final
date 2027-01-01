@@ -114,6 +114,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
   const [checkingStatus, setCheckingStatus] = useState(false);
   const [mollieStatus, setMollieStatus] = useState<MollieStatus | null>(null);
   const verifyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const renderedReviewOrderIdRef = useRef<string | null>(null);
   const isMountedRef = useRef(true);
 
   useEffect(() => {
@@ -125,6 +126,88 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ navigate }) => {
       }
     };
   }, []);
+
+  // Google Klantenreviews (Google Customer Reviews) survey opt-in on confirmed paid order
+  useEffect(() => {
+    const orderId = orderComplete?.id;
+    const customerEmail = orderComplete?.customerEmail;
+    if (!orderId || !customerEmail) return;
+    if (renderedReviewOrderIdRef.current === orderId) return;
+    renderedReviewOrderIdRef.current = orderId;
+
+    const rawCountry = String(orderComplete?.shippingAddress?.country || 'BE').trim().toLowerCase();
+    const countryMap: Record<string, string> = {
+      be: 'BE',
+      belgië: 'BE',
+      belgie: 'BE',
+      belgium: 'BE',
+      belgique: 'BE',
+      nl: 'NL',
+      nederland: 'NL',
+      netherlands: 'NL',
+      fr: 'FR',
+      frankrijk: 'FR',
+      france: 'FR',
+      de: 'DE',
+      duitsland: 'DE',
+      germany: 'DE',
+      lu: 'LU',
+      luxemburg: 'LU',
+      luxembourg: 'LU',
+    };
+    const deliveryCountry = countryMap[rawCountry] || 'BE';
+
+    const estimatedDateObj = new Date(Date.now() + 5 * 86400000);
+    let estimatedDeliveryDate = estimatedDateObj.toISOString().slice(0, 10);
+    try {
+      estimatedDeliveryDate = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Europe/Brussels',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(estimatedDateObj);
+    } catch {
+      // keep ISO fallback
+    }
+
+    const win = window as any;
+    win.renderOptIn = function () {
+      try {
+        if (!win.gapi || typeof win.gapi.load !== 'function') return;
+        win.gapi.load('surveyoptin', function () {
+          try {
+            win.gapi.surveyoptin.render({
+              merchant_id: 5949441237,
+              order_id: String(orderId),
+              email: String(customerEmail),
+              delivery_country: deliveryCountry,
+              estimated_delivery_date: estimatedDeliveryDate,
+            });
+          } catch {
+            // never block order confirmation screen
+          }
+        });
+      } catch {
+        // never block order confirmation screen
+      }
+    };
+
+    if (win.gapi && typeof win.gapi.load === 'function') {
+      win.renderOptIn();
+      return;
+    }
+
+    const existingScript = document.querySelector<HTMLScriptElement>(
+      'script[src^="https://apis.google.com/js/platform.js"]'
+    );
+    if (!existingScript) {
+      const script = document.createElement('script');
+      script.src = 'https://apis.google.com/js/platform.js?onload=renderOptIn';
+      script.async = true;
+      script.defer = true;
+      document.body.appendChild(script);
+    }
+  }, [orderComplete]);
 
   const readStoredPendingCheckout = (): { orderId?: string; paymentId?: string; token?: string } | null => {
     try {
