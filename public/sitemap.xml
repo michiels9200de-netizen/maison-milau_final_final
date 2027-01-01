@@ -1,74 +1,117 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+>
   <url>
     <loc>https://www.maison-milau.be/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2027-01-01</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://www.maison-milau.be/images/first-homepage-hero.webp</image:loc>
+      <image:title>Maison Milau Specialty Coffee Micro-Roastery Oudegem Belgium</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://www.maison-milau.be/webshop</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2027-01-01</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
+    <image:image>
+      <image:loc>https://www.maison-milau.be/images/merchant/rwanda-muyongwe.jpg</image:loc>
+      <image:title>Rwanda Muyongwe – Gakenke (Fully Washed A+) Specialty Coffee</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.maison-milau.be/images/merchant/ethiopia-sidamo.jpg</image:loc>
+      <image:title>Ethiopia Washed Sidamo Shentawene G1 Specialty Coffee</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.maison-milau.be/images/merchant/thailand-khun-lao.jpg</image:loc>
+      <image:title>Thailand Beanspire Khun Lao Anaerobic Natural Specialty Coffee</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.maison-milau.be/images/merchant/uganda-zombo.jpg</image:loc>
+      <image:title>Uganda Zombo Jukia Microstation 72hr Fermented Natural Coffee</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.maison-milau.be/images/merchant/indonesia-frinsa.jpg</image:loc>
+      <image:title>Indonesië Frinsa Collective West Java Specialty Coffee</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.maison-milau.be/images/merchant/kenya-murue.jpg</image:loc>
+      <image:title>Kenya AB Murue Kavutiri Specialty Coffee</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.maison-milau.be/images/merchant/colombia-pink-bourbon.jpg</image:loc>
+      <image:title>Colombia Pink Bourbon Natural Pachamama Rituals Specialty Coffee</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://www.maison-milau.be/koffiegids</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://www.maison-milau.be/kantoor-en-horeca</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://www.maison-milau.be/images/b2b-hero.webp</image:loc>
+      <image:title>B2B Specialty Coffee voor Kantoor en Horeca in België</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://www.maison-milau.be/events</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://www.maison-milau.be/images/events-hero.webp</image:loc>
+      <image:title>Mobiele Barista en Specialty Coffee Events België</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://www.maison-milau.be/over-ons</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
     <loc>https://www.maison-milau.be/faq</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
     <loc>https://www.maison-milau.be/afspraakplanner</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://www.maison-milau.be/shipping</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2027-01-01</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
     <loc>https://www.maison-milau.be/privacy</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2027-01-01</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
     <loc>https://www.maison-milau.be/terms</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2027-01-01</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
     <loc>https://www.maison-milau.be/cookies</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2027-01-01</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.2</priority>
   </url>

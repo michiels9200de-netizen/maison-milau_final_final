@@ -166,10 +166,18 @@ export const B2BPage: React.FC<B2BPageProps> = ({ navigate }) => {
             <div className="lg:col-span-5 flex justify-center">
               <div className="relative rounded-2xl overflow-hidden shadow-2xl border border-stone-700/70 bg-stone-900 w-full aspect-[3/2] max-h-[380px] group ring-1 ring-amber-900/30">
                 <img
-                  src={encodeURI('/images/foto hero kantoor en horeca.png')}
-                  alt="Maison Milau Kantoor & Horeca Professionele Koffiebeleving"
+                  src="/images/b2b-hero.webp"
+                  onError={(e) => {
+                    const el = e.currentTarget as HTMLImageElement;
+                    if (!el.dataset.fallback) {
+                      el.dataset.fallback = '1';
+                      el.src = encodeURI('/images/foto hero kantoor en horeca.png');
+                    }
+                  }}
+                  alt="Maison Milau Kantoor & Horeca B2B specialty coffee in België"
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-102"
                   loading="eager"
+                  fetchPriority="high"
                   decoding="async"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent pointer-events-none" />

@@ -1,11 +1,48 @@
 User-agent: *
 Allow: /
-
-# Exclude private, transactional, and backend paths from search indexing
 Disallow: /admin
 Disallow: /api/
 Disallow: /checkout
 Disallow: /account
 Disallow: /b2b/pending
+
+# Search & AI Search Engines
+User-agent: Googlebot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /checkout
+Disallow: /account
+Disallow: /b2b/pending
+
+User-agent: Bingbot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /checkout
+Disallow: /account
+Disallow: /b2b/pending
+
+User-agent: Applebot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /checkout
+Disallow: /account
+Disallow: /b2b/pending
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /checkout
+Disallow: /account
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /checkout
+Disallow: /account
 
 Sitemap: https://www.maison-milau.be/sitemap.xml

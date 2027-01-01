@@ -14112,6 +14112,77 @@ var servePublicSeoFile = (filename, contentType) => (req, res) => {
 app.get("/sitemap.xml", servePublicSeoFile("sitemap.xml", "application/xml; charset=utf-8"));
 app.get("/robots.txt", servePublicSeoFile("robots.txt", "text/plain; charset=utf-8"));
 app.get("/google-merchant-feed.xml", servePublicSeoFile("google-merchant-feed.xml", "application/xml; charset=utf-8"));
+app.get("/llms.txt", servePublicSeoFile("llms.txt", "text/plain; charset=utf-8"));
+app.get("/manifest.webmanifest", servePublicSeoFile("manifest.webmanifest", "application/manifest+json; charset=utf-8"));
+var SERVER_SEO_ROUTES = {
+  "/": {
+    title: "Maison Milau \xB7 Specialty Coffee Roastery Belgium & Oudegem",
+    description: "Ambachtelijke specialty coffee branderij in Oudegem, Dendermonde (Belgi\xEB). Bestel vers gebrande single origin koffiebonen (SCA 85.5+) en B2B-koffieformules."
+  },
+  "/webshop": {
+    title: "Buy Single Origin Specialty Coffee Belgium \xB7 Maison Milau",
+    description: "Bestel 7 vers gebrande single origin specialty koffies (SCA 85.5\u201389.0) in 150g, 250g en 500g. Snelle levering in Belgi\xEB, gratis in Groot Dendermonde (9200)."
+  },
+  "/koffiegids": {
+    title: "Koffiegids \xB7 Single Origin Specialty Coffee Belgium | Maison Milau",
+    description: "Ontdek terroir, SCA cupping scores en smaakprofielen van onze vers gebrande specialty coffee in Belgi\xEB."
+  },
+  "/kantoor-en-horeca": {
+    title: "B2B Specialty Coffee Belgi\xEB \xB7 Kantoor & Horeca | Maison Milau",
+    description: "Vers gebrande specialty coffee, professionele espressomachines en staffelkortingen voor kantoren, hotels, caf\xE9s en restaurants in heel Belgi\xEB."
+  },
+  "/events": {
+    title: "Specialty Coffee Events & Mobile Barista Belgium | Maison Milau",
+    description: "Mobiele specialty coffee bar, professionele barista-catering en espressomachine-verhuur voor evenementen, huwelijken en beurzen in Belgi\xEB."
+  },
+  "/over-ons": {
+    title: "Over Maison Milau \xB7 Specialty Coffee Micro-Roastery Belgi\xEB",
+    description: "Leer onze artisanale specialty coffee micro-roastery in Oudegem (Dendermonde) kennen: directe herkomst, kleine batches en passie voor eerlijke koffie."
+  },
+  "/faq": {
+    title: "FAQ & Klantenservice \xB7 Specialty Coffee Belgi\xEB | Maison Milau",
+    description: "Veelgestelde vragen over onze specialty coffee, SCA cupping scores, levering in Belgi\xEB, abonnementen en B2B-koffieformules."
+  },
+  "/afspraakplanner": {
+    title: "Cupping & Atelierbezoek Oudegem \xB7 Maison Milau Belgi\xEB",
+    description: "Plan een persoonlijke cuppingsessie of zakelijk bezoek aan onze specialty coffee branderij in Oudegem, Dendermonde (Belgi\xEB)."
+  },
+  "/shipping": {
+    title: "Verzending & Retourbeleid \xB7 Maison Milau",
+    description: "Verzendtarieven, levertijden en gratis levering in Groot Dendermonde (9200) en vanaf \u20AC45 in heel Belgi\xEB."
+  },
+  "/privacy": {
+    title: "Privacy Policy \xB7 Maison Milau",
+    description: "AVG en GDPR gegevensbescherming voor klanten en bezoekers van Maison Milau."
+  },
+  "/terms": {
+    title: "Algemene Voorwaarden & Abonnementen \xB7 Maison Milau",
+    description: "Transparante voorwaarden en maandelijks opzegbaar abonnementsbeleid van Maison Milau."
+  },
+  "/cookies": {
+    title: "Cookie Policy \xB7 Maison Milau",
+    description: "Gebruik van cookies voor webshop, beveiligde betalingen en website-analyse."
+  }
+};
+var escapeMetaAttr = (val) => val.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function injectRouteSeoHtml(templateHtml, reqPath) {
+  const clean = (reqPath || "/").split("?")[0].split("#")[0].replace(/\/+$/, "") || "/";
+  const aliasMap = {
+    "/shop": "/webshop",
+    "/b2b": "/kantoor-en-horeca",
+    "/koffies": "/koffiegids",
+    "/barista": "/events"
+  };
+  const canonicalPath = aliasMap[clean] || clean;
+  const route = SERVER_SEO_ROUTES[canonicalPath];
+  const isPrivate = /^\/(admin|checkout|account|login|register|b2b\/register|b2b\/pending|b2b\/calculator|calculator|forgot-password|reset-password|verify-email)(\/|$)/i.test(clean);
+  if (!route && !isPrivate) return templateHtml;
+  const title = escapeMetaAttr(route?.title || SERVER_SEO_ROUTES["/"].title);
+  const desc = escapeMetaAttr(route?.description || SERVER_SEO_ROUTES["/"].description);
+  const canonicalUrl = `https://www.maison-milau.be${canonicalPath === "/" ? "/" : canonicalPath}`;
+  const robots = isPrivate ? "noindex, nofollow" : "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1";
+  return templateHtml.replace(/<title>[\s\S]*?<\/title>/, `<title>${title}</title>`).replace(/<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${desc}" />`).replace(/<meta name="robots" content="[^"]*" \/>/, `<meta name="robots" content="${robots}" />`).replace(/<link rel="canonical" href="[^"]*" \/>/, `<link rel="canonical" href="${canonicalUrl}" />`).replace(/<meta property="og:url" content="[^"]*" \/>/, `<meta property="og:url" content="${canonicalUrl}" />`).replace(/<meta property="og:title" content="[^"]*" \/>/, `<meta property="og:title" content="${title}" />`).replace(/<meta property="og:description" content="[^"]*" \/>/, `<meta property="og:description" content="${desc}" />`).replace(/<meta name="twitter:title" content="[^"]*" \/>/, `<meta name="twitter:title" content="${title}" />`).replace(/<meta name="twitter:description" content="[^"]*" \/>/, `<meta name="twitter:description" content="${desc}" />`);
+}
 var server_default = app;
 async function startServer() {
   try {
@@ -14124,9 +14195,22 @@ async function startServer() {
       app.use(vite.middlewares);
     } else {
       const distPath = path7.join(process.cwd(), "dist");
-      app.use(express.static(distPath));
+      const indexHtmlPath = path7.join(distPath, "index.html");
+      let cachedIndexHtml = "";
+      try {
+        cachedIndexHtml = fs7.readFileSync(indexHtmlPath, "utf-8");
+      } catch {
+      }
+      app.use(express.static(distPath, { index: false }));
       app.get("*", (req, res) => {
-        res.sendFile(path7.join(distPath, "index.html"));
+        if (!cachedIndexHtml && fs7.existsSync(indexHtmlPath)) {
+          cachedIndexHtml = fs7.readFileSync(indexHtmlPath, "utf-8");
+        }
+        if (cachedIndexHtml) {
+          res.setHeader("Content-Type", "text/html; charset=utf-8");
+          return res.send(injectRouteSeoHtml(cachedIndexHtml, req.path));
+        }
+        return res.sendFile(indexHtmlPath);
       });
     }
     app.listen(PORT, "0.0.0.0", () => {

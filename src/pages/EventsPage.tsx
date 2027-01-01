@@ -117,14 +117,18 @@ export const EventsPage: React.FC<EventsPageProps> = ({ navigate }) => {
             <div className="lg:col-span-5 flex justify-center">
               <div className="relative rounded-2xl overflow-hidden shadow-2xl border border-stone-700/70 bg-stone-900 w-full max-w-[420px] aspect-square group ring-1 ring-amber-900/30">
                 <img
-                  src={encodeURI('/images/foto hero events en barista.png')}
+                  src="/images/events-hero.webp"
                   onError={(e) => {
                     const target = e.currentTarget as HTMLImageElement;
-                    target.src = baristaEventsHero;
+                    if (!target.dataset.fallback) {
+                      target.dataset.fallback = '1';
+                      target.src = baristaEventsHero;
+                    }
                   }}
-                  alt="Maison Milau Mobiele Barista Bar op Evenement"
+                  alt="Maison Milau mobiele barista bar en specialty coffee catering in België"
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-102"
                   loading="eager"
+                  fetchPriority="high"
                   decoding="async"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent pointer-events-none" />

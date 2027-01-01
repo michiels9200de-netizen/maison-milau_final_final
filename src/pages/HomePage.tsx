@@ -183,9 +183,9 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
                     <Sparkles className="w-3 h-3 text-amber-400" />
                     <span>Ontdek Maison Milau</span>
                   </div>
-                  <h3 className="text-xl sm:text-2xl font-bold font-serif text-white tracking-tight leading-snug">
+                  <h2 className="text-xl sm:text-2xl font-bold font-serif text-white tracking-tight leading-snug">
                     Klaar om het verschil van ambachtelijke branding te proeven?
-                  </h3>
+                  </h2>
                   <p className="text-xs sm:text-sm text-stone-300 mt-1.5 leading-relaxed">
                     {CONFIG.features.showEventsSection
                       ? 'Kies uw gewenste vertrekpunt: ontdek onze 7 Single Origin koffies, bekijk zakelijke oplossingen, vraag barista-catering aan of ontmoet ons atelier.'
@@ -263,9 +263,9 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
               Bezoek Ons In Oudegem
             </div>
             {/* H3 */}
-            <h3 className="text-lg sm:text-xl font-semibold tracking-tight text-white mb-1.5 font-serif">
+            <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-white mb-1.5 font-serif">
               Kom proeven in ons atelier of ontwikkel je eigen huisblend
-            </h3>
+            </h2>
             <p className="text-xs sm:text-sm text-stone-400 max-w-2xl leading-relaxed">
               Jef Scheirsstraat 29, 9200 Oudegem (Dendermonde). Welkom op afspraak voor cuppingsessies, atelierbezoeken of B2B proefpakketten.
             </p>

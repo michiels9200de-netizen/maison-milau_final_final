@@ -9,7 +9,7 @@
       "destination": "/api"
     },
     {
-      "source": "/((?!api/|sitemap\\.xml$|robots\\.txt$|google-merchant-feed\\.xml$).*)",
+      "source": "/((?!api/|sitemap\\.xml$|robots\\.txt$|google-merchant-feed\\.xml$|llms\\.txt$|manifest\\.webmanifest$).*)",
       "destination": "/index.html"
     }
   ]

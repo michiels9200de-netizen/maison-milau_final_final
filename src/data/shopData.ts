@@ -8,8 +8,8 @@ import ugandaImg from '../assets/images/single_origin_uganda_1798497050914.jpg';
 import indonesiaImg from '../assets/images/single_origin_indonesia_1798497052108.jpg';
 import kenyaImg from '../assets/images/single_origin_kenya_1798497052240.jpg';
 
-const ethiopiaImg = encodeURI('/images/single origin ethiopia website.png');
-const colombiaImg = encodeURI('/images/single origin Colombia.png');
+const ethiopiaImg = '/images/merchant/ethiopia-sidamo.jpg';
+const colombiaImg = '/images/merchant/colombia-pink-bourbon.jpg';
 
 export const SINGLE_ORIGIN_VARIANTS = [
   { weight: '150g', price: 5.0, inStock: true },
