@@ -1,12 +1,27 @@
-import React, { useState, useMemo } from 'react';
-import { Printer, X, Check, SlidersHorizontal, Eye, Copy, RefreshCw, FileText } from 'lucide-react';
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  Printer,
+  X,
+  Check,
+  SlidersHorizontal,
+  Eye,
+  Copy,
+  RefreshCw,
+  Package,
+  Coffee,
+} from 'lucide-react';
 import { Order, CartItem } from '../../types';
 import {
   ReceiptLabelTemplate,
   ReceiptLabelFormat,
   ReceiptLabelData,
+  ShippingLabelData,
   resolveReceiptData,
-  generateReceiptHtml,
+  resolveShippingLabelData,
+  generateCoffeeBagLabelHtml,
+  generateMultipleCoffeeBagLabelsHtml,
+  generateShippingLabelHtml,
+  normalizeLabelFormat,
   printReceiptViaIframe,
 } from './ReceiptLabelTemplate';
 
@@ -25,43 +40,86 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
   buttonClassName = '',
   variant = 'compact',
   skipModal = false,
-  defaultFormat = 'thermal_80mm',
+  defaultFormat = 'coffee_80x80mm',
 }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [selectedFormat, setSelectedFormat] = useState<ReceiptLabelFormat>(defaultFormat);
+  const [selectedFormat, setSelectedFormat] = useState<'shipping_100x150mm' | 'coffee_80x80mm'>(
+    normalizeLabelFormat(defaultFormat)
+  );
   const [isPrinting, setIsPrinting] = useState(false);
   const [copiedNotification, setCopiedNotification] = useState(false);
 
-  // Determine items list from order
+  const isShipping = selectedFormat === 'shipping_100x150mm';
+
+  // Items list from order
   const orderItems = useMemo(() => {
     if (initialItem) return [initialItem];
     if (order?.items && order.items.length > 0) return order.items;
-    return [{
-      productName: 'Maison Milau Specialty Roast',
-      variantWeight: '250g',
-      grindOption: 'Volle bonen',
-      quantity: 1,
-    } as CartItem];
+    return [
+      {
+        productName: 'Maison Milau Specialty Roast',
+        variantWeight: '250g',
+        grindOption: 'Volle bonen',
+        quantity: 1,
+      } as CartItem,
+    ];
   }, [order, initialItem]);
 
-  // Active item index for multi-product orders
+  const totalBagCount = useMemo(
+    () => orderItems.reduce((sum, itm) => sum + Math.max(1, Number(itm.quantity) || 1), 0),
+    [orderItems]
+  );
+
   const [selectedItemIndex, setSelectedItemIndex] = useState(0);
   const activeItem = orderItems[selectedItemIndex] || orderItems[0];
 
-  // Resolve initial data through smart data-handling (Scenario A / B)
-  const initialResolved = useMemo(() => {
-    return resolveReceiptData(order, activeItem);
-  }, [order, activeItem]);
-
-  // Modal editable form states
-  const [roastDate, setRoastDate] = useState(initialResolved.roastDate);
-  const [lotNumber, setLotNumber] = useState(initialResolved.lotNumber);
-  const [customerName, setCustomerName] = useState(initialResolved.customerName);
-  const [grindOption, setGrindOption] = useState(initialResolved.grindOption);
-  const [weight, setWeight] = useState(initialResolved.weight);
+  // Coffee bag (8x8 cm) editable states
+  const initialCoffee = useMemo(
+    () => resolveReceiptData(order, activeItem),
+    [order, activeItem]
+  );
+  const [roastDate, setRoastDate] = useState(initialCoffee.roastDate);
+  const [lotNumber, setLotNumber] = useState(initialCoffee.lotNumber);
+  const [customerName, setCustomerName] = useState(initialCoffee.customerName);
+  const [grindOption, setGrindOption] = useState(initialCoffee.grindOption);
+  const [weight, setWeight] = useState(initialCoffee.weight);
   const [customNotes, setCustomNotes] = useState('');
 
-  // Update fields when switching items
+  // Shipping box (100x150 mm) editable states
+  const initialShipping = useMemo(() => resolveShippingLabelData(order), [order]);
+  const [recipientName, setRecipientName] = useState(initialShipping.recipientName);
+  const [recipientCompany, setRecipientCompany] = useState(initialShipping.recipientCompany || '');
+  const [recipientStreet, setRecipientStreet] = useState(initialShipping.recipientStreet);
+  const [recipientPostalCode, setRecipientPostalCode] = useState(
+    initialShipping.recipientPostalCode
+  );
+  const [recipientCity, setRecipientCity] = useState(initialShipping.recipientCity);
+  const [recipientCountry, setRecipientCountry] = useState(initialShipping.recipientCountry);
+  const [recipientPhone, setRecipientPhone] = useState(initialShipping.recipientPhone || '');
+  const [trackingCode, setTrackingCode] = useState(initialShipping.trackingCode || '');
+  const [deliveryNote, setDeliveryNote] = useState('');
+
+  // Keep fields synced whenever the modal opens for a different order
+  useEffect(() => {
+    if (!isOpen) return;
+    const freshCoffee = resolveReceiptData(order, activeItem);
+    setRoastDate(freshCoffee.roastDate);
+    setLotNumber(freshCoffee.lotNumber);
+    setCustomerName(freshCoffee.customerName);
+    setGrindOption(freshCoffee.grindOption);
+    setWeight(freshCoffee.weight);
+
+    const freshShip = resolveShippingLabelData(order);
+    setRecipientName(freshShip.recipientName);
+    setRecipientCompany(freshShip.recipientCompany || '');
+    setRecipientStreet(freshShip.recipientStreet);
+    setRecipientPostalCode(freshShip.recipientPostalCode);
+    setRecipientCity(freshShip.recipientCity);
+    setRecipientCountry(freshShip.recipientCountry);
+    setRecipientPhone(freshShip.recipientPhone || '');
+    setTrackingCode(freshShip.trackingCode || '');
+  }, [order?.id, order?.orderNumber, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleSelectItem = (idx: number) => {
     setSelectedItemIndex(idx);
     const targetItem = orderItems[idx];
@@ -72,8 +130,7 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
     setWeight(resolved.weight);
   };
 
-  // Reset to auto-generated smart defaults (Scenario B)
-  const handleResetDefaults = () => {
+  const handleResetCoffeeDefaults = () => {
     const fresh = resolveReceiptData(order, activeItem);
     setRoastDate(fresh.roastDate);
     setLotNumber(fresh.lotNumber);
@@ -83,23 +140,65 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
     setCustomNotes('');
   };
 
-  // Current effective label data for preview & printing
-  const currentLabelData: ReceiptLabelData = useMemo(() => {
-    return resolveReceiptData(order, activeItem, {
-      roastDate,
-      lotNumber,
-      customerName,
-      grindOption,
-      weight,
-      customNotes,
-    });
-  }, [order, activeItem, roastDate, lotNumber, customerName, grindOption, weight, customNotes]);
+  const handleResetShippingDefaults = () => {
+    const fresh = resolveShippingLabelData(order);
+    setRecipientName(fresh.recipientName);
+    setRecipientCompany(fresh.recipientCompany || '');
+    setRecipientStreet(fresh.recipientStreet);
+    setRecipientPostalCode(fresh.recipientPostalCode);
+    setRecipientCity(fresh.recipientCity);
+    setRecipientCountry(fresh.recipientCountry);
+    setRecipientPhone(fresh.recipientPhone || '');
+    setTrackingCode(fresh.trackingCode || '');
+    setDeliveryNote('');
+  };
 
-  // Execute isolated print via hidden iframe (100% non-breaking)
-  const triggerPrint = (dataToPrint = currentLabelData) => {
+  const currentCoffeeData: ReceiptLabelData = useMemo(
+    () =>
+      resolveReceiptData(order, activeItem, {
+        roastDate,
+        lotNumber,
+        customerName,
+        grindOption,
+        weight,
+        customNotes,
+      }),
+    [order, activeItem, roastDate, lotNumber, customerName, grindOption, weight, customNotes]
+  );
+
+  const currentShippingData: ShippingLabelData = useMemo(
+    () =>
+      resolveShippingLabelData(order, {
+        recipientName,
+        recipientCompany: recipientCompany.trim() || undefined,
+        recipientStreet,
+        recipientPostalCode,
+        recipientCity,
+        recipientCountry,
+        recipientPhone: recipientPhone.trim() || undefined,
+        trackingCode: trackingCode.trim() || undefined,
+        deliveryNote: deliveryNote.trim() || undefined,
+      }),
+    [
+      order,
+      recipientName,
+      recipientCompany,
+      recipientStreet,
+      recipientPostalCode,
+      recipientCity,
+      recipientCountry,
+      recipientPhone,
+      trackingCode,
+      deliveryNote,
+    ]
+  );
+
+  const triggerPrint = () => {
     setIsPrinting(true);
     try {
-      const html = generateReceiptHtml(dataToPrint, selectedFormat);
+      const html = isShipping
+        ? generateShippingLabelHtml(currentShippingData)
+        : generateCoffeeBagLabelHtml(currentCoffeeData);
       printReceiptViaIframe(html);
     } catch (err) {
       console.error('[PrintReceiptButton] Error firing print:', err);
@@ -108,33 +207,41 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
     }
   };
 
-  // Print all items in order if multi-product
-  const triggerPrintAllItems = () => {
+  // Print all coffee bag labels (8x8 cm) in a single multi-page print job (1 label per physical bag)
+  const triggerPrintAllCoffeeLabels = () => {
     setIsPrinting(true);
     try {
+      const allLabels: ReceiptLabelData[] = [];
+      let bagCounter = 0;
+      const maxBatchLabels = 50;
       orderItems.forEach((itm, i) => {
-        setTimeout(() => {
-          const itemData = resolveReceiptData(order, itm, {
-            roastDate,
-            lotNumber: `${lotNumber}-${i + 1}`,
-            customerName,
-          });
-          const html = generateReceiptHtml(itemData, selectedFormat);
-          printReceiptViaIframe(html);
-        }, i * 600);
+        const qty = Math.max(1, Number(itm.quantity) || 1);
+        for (let q = 0; q < qty && bagCounter < maxBatchLabels; q++) {
+          bagCounter += 1;
+          allLabels.push(
+            resolveReceiptData(order, itm, {
+              roastDate,
+              lotNumber:
+                orderItems.length > 1 || qty > 1 ? `${lotNumber}-${i + 1}` : lotNumber,
+              customerName,
+              customNotes,
+            })
+          );
+        }
       });
+      const html = generateMultipleCoffeeBagLabelsHtml(allLabels);
+      printReceiptViaIframe(html);
     } catch (err) {
       console.error('[PrintReceiptButton] Print all failed:', err);
     } finally {
-      setTimeout(() => setIsPrinting(false), orderItems.length * 600 + 400);
+      setTimeout(() => setIsPrinting(false), 900);
     }
   };
 
-  // Direct click handler
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (skipModal || e.shiftKey) {
-      triggerPrint(currentLabelData);
+      triggerPrint();
     } else {
       setIsOpen(true);
     }
@@ -148,14 +255,14 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
 
   return (
     <>
-      {/* 1. STANDALONE TRIGGER BUTTON */}
+      {/* 1. TRIGGER BUTTON */}
       {variant === 'icon-only' ? (
         <button
           type="button"
           onClick={handleClick}
           className={`p-1.5 text-stone-600 hover:text-amber-900 hover:bg-amber-50 rounded-lg transition-colors border border-stone-200 ${buttonClassName}`}
-          title="Druk kassabon-etiket af (Shift+klik voor direct afdrukken)"
-          aria-label="Druk kassabon-etiket af"
+          title="Druk etiketten af: verzendetiket 100×150 of koffie-etiket 8×8"
+          aria-label="Druk etiketten af"
         >
           <Printer className="w-4 h-4" />
         </button>
@@ -164,25 +271,24 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
           type="button"
           onClick={handleClick}
           className={`inline-flex items-center gap-1.5 px-3 py-1.5 bg-stone-900 hover:bg-stone-800 text-white rounded-lg text-xs font-semibold shadow-2xs transition-all ${buttonClassName}`}
-          title="Druk kassabon-etiket af"
+          title="Kies verzendetiket (100×150) of koffie-etiket (8×8)"
         >
           <Printer className="w-3.5 h-3.5 text-amber-300" />
-          <span>Etiket Afdrukken</span>
+          <span>Etiketten</span>
         </button>
       ) : (
-        /* Compact table cell button */
         <button
           type="button"
           onClick={handleClick}
           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border border-stone-200 bg-white hover:bg-stone-100 text-stone-700 hover:text-stone-900 shadow-2xs transition-colors ${buttonClassName}`}
-          title="Druk kassabon-etiket af (Shift+klik voor direct printen)"
+          title="Kies verzendetiket (100×150) of koffie-etiket (8×8)"
         >
           <Printer className="w-3.5 h-3.5 text-amber-800" />
           <span>Etiket</span>
         </button>
       )}
 
-      {/* 2. LIGHTWEIGHT CONFIRMATION & PREVIEW MODAL */}
+      {/* 2. LABEL CREATOR & PREVIEW MODAL */}
       {isOpen && (
         <div
           role="dialog"
@@ -202,13 +308,13 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
                 </div>
                 <div>
                   <h3 className="text-sm sm:text-base font-bold text-stone-900 flex items-center gap-2">
-                    Kassabon Koffie-Etiket Afdrukken
+                    Etiketten Afdrukken
                     <span className="font-mono text-xs font-normal text-stone-500 bg-stone-200/80 px-2 py-0.5 rounded-sm">
                       #{order?.orderNumber || 'PREVIEW'}
                     </span>
                   </h3>
                   <p className="text-xs text-stone-500">
-                    Controleer branddatum & lotnummer vóór verzending naar de labelprinter
+                    Kies tussen verzendetiket (100×150 mm) voor de doos of gepersonaliseerd koffie-etiket (8×8 cm)
                   </p>
                 </div>
               </div>
@@ -223,211 +329,363 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
               </button>
             </div>
 
-            {/* Modal Body: Split into Controls (Left) & Realtime Ticket Preview (Right) */}
+            {/* Modal Body */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-6 bg-stone-100/50">
-              {/* Left Column: Smart Production Parameters */}
+              {/* Left Column: Type Switcher + Context Fields */}
               <div className="md:col-span-6 space-y-4">
-                {/* Multi-item selector if order contains multiple products */}
-                {orderItems.length > 1 && (
-                  <div className="bg-white p-3.5 rounded-xl border border-stone-200 shadow-2xs space-y-2">
-                    <label className="text-xs font-bold text-stone-700 block">
-                      Selecteer artikel uit bestelling ({orderItems.length} artikelen):
-                    </label>
-                    <div className="space-y-1.5">
-                      {orderItems.map((itm, i) => (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={() => handleSelectItem(i)}
-                          className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium border transition-colors flex justify-between items-center ${
-                            selectedItemIndex === i
-                              ? 'border-amber-800 bg-amber-50 text-amber-950 font-bold'
-                              : 'border-stone-200 hover:bg-stone-50 text-stone-700'
-                          }`}
-                        >
-                          <span className="truncate max-w-[200px]">{itm.productName}</span>
-                          <span className="text-[11px] opacity-70">
-                            {itm.variantWeight || '250g'} · {itm.quantity}x
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Production Info Box */}
-                <div className="bg-white p-4 rounded-xl border border-stone-200 shadow-2xs space-y-3.5">
-                  <div className="flex justify-between items-center border-b border-stone-100 pb-2">
-                    <span className="text-xs font-bold text-stone-900 uppercase tracking-wide flex items-center gap-1.5">
-                      <SlidersHorizontal className="w-3.5 h-3.5 text-amber-800" />
-                      Productiedata (Slimme Data-Handling)
-                    </span>
+                {/* 2-TYPE LABEL SWITCHER */}
+                <div className="bg-white p-3.5 rounded-xl border border-stone-200 shadow-2xs space-y-2">
+                  <span className="text-xs font-bold text-stone-700 block uppercase tracking-wide">
+                    Soort etiket
+                  </span>
+                  <div className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
-                      onClick={handleResetDefaults}
-                      className="text-[11px] text-amber-900 hover:underline flex items-center gap-1 font-medium"
-                      title="Herstel naar automatische datum van vandaag & standaard lotcode"
+                      onClick={() => setSelectedFormat('shipping_100x150mm')}
+                      className={`p-3 rounded-xl border text-left transition-all flex items-start gap-2.5 ${
+                        isShipping
+                          ? 'border-amber-800 bg-amber-50 text-amber-950 shadow-2xs ring-1 ring-amber-800/30'
+                          : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
+                      }`}
                     >
-                      <RefreshCw className="w-3 h-3" />
-                      Herstel defaults
+                      <Package
+                        className={`w-4 h-4 mt-0.5 shrink-0 ${
+                          isShipping ? 'text-amber-900' : 'text-stone-400'
+                        }`}
+                      />
+                      <div>
+                        <div className="text-xs font-bold leading-tight">Verzendetiket</div>
+                        <div className="text-[10px] font-semibold opacity-80 mt-0.5">
+                          100 × 150 mm · Doos
+                        </div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedFormat('coffee_80x80mm')}
+                      className={`p-3 rounded-xl border text-left transition-all flex items-start gap-2.5 ${
+                        !isShipping
+                          ? 'border-amber-800 bg-amber-50 text-amber-950 shadow-2xs ring-1 ring-amber-800/30'
+                          : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
+                      }`}
+                    >
+                      <Coffee
+                        className={`w-4 h-4 mt-0.5 shrink-0 ${
+                          !isShipping ? 'text-amber-900' : 'text-stone-400'
+                        }`}
+                      />
+                      <div>
+                        <div className="text-xs font-bold leading-tight">Koffieverpakking</div>
+                        <div className="text-[10px] font-semibold opacity-80 mt-0.5">
+                          8 × 8 cm · Gepersonaliseerd
+                        </div>
+                      </div>
                     </button>
                   </div>
-
-                  {/* Branddatum (Roast Date) */}
-                  <div>
-                    <label className="text-xs font-semibold text-stone-700 block mb-1">
-                      Branddatum (Roast Date)
-                    </label>
-                    <input
-                      type="date"
-                      value={roastDate}
-                      onChange={(e) => setRoastDate(e.target.value)}
-                      className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
-                    />
-                    <span className="text-[10px] text-stone-500 mt-0.5 block">
-                      Automatisch berekende T.H.T.: 6 maanden na branddatum ({currentLabelData.bestBefore})
-                    </span>
-                  </div>
-
-                  {/* Lot / Batchnummer */}
-                  <div>
-                    <div className="flex justify-between items-center mb-1">
-                      <label className="text-xs font-semibold text-stone-700 block">
-                        Batch / Lotnummer
-                      </label>
-                      <button
-                        type="button"
-                        onClick={handleCopyLot}
-                        className="text-[10px] text-stone-500 hover:text-stone-900 flex items-center gap-1"
-                      >
-                        {copiedNotification ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
-                        <span>{copiedNotification ? 'Gekopieerd' : 'Kopieer'}</span>
-                      </button>
-                    </div>
-                    <input
-                      type="text"
-                      value={lotNumber}
-                      onChange={(e) => setLotNumber(e.target.value.toUpperCase())}
-                      placeholder="LOT-20260912-CODE"
-                      className="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white uppercase"
-                    />
-                    <span className="text-[10px] text-stone-500 mt-0.5 block">
-                      Scenario B: Automatisch gegenereerd op basis van branddatum en koffiecode.
-                    </span>
-                  </div>
-
-                  {/* Klantnaam ("Gebrand voor") */}
-                  <div>
-                    <label className="text-xs font-semibold text-stone-700 block mb-1">
-                      Klantnaam (Gepersonaliseerde vermelding)
-                    </label>
-                    <input
-                      type="text"
-                      value={customerName}
-                      onChange={(e) => setCustomerName(e.target.value)}
-                      className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
-                    />
-                  </div>
-
-                  {/* Maalgraad & Gewicht */}
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="text-xs font-semibold text-stone-700 block mb-1">
-                        Maalgraad
-                      </label>
-                      <select
-                        value={grindOption}
-                        onChange={(e) => setGrindOption(e.target.value)}
-                        className="w-full px-2 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
-                      >
-                        <option value="Volle bonen">Volle bonen</option>
-                        <option value="Espresso fijn">Espresso fijn</option>
-                        <option value="Filter medium">Filter medium</option>
-                        <option value="French Press grof">French Press grof</option>
-                        <option value="Moka pot">Moka pot</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="text-xs font-semibold text-stone-700 block mb-1">
-                        Netto Gewicht
-                      </label>
-                      <select
-                        value={weight}
-                        onChange={(e) => setWeight(e.target.value)}
-                        className="w-full px-2 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
-                      >
-                        <option value="250g">250g</option>
-                        <option value="500g">500g</option>
-                        <option value="1000g">1000g (1 kg)</option>
-                        <option value="10x Caps">10x Capsules</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Label Formaat Selector */}
-                  <div>
-                    <label className="text-xs font-semibold text-stone-700 block mb-1">
-                      Afdrukformaat
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedFormat('thermal_80mm')}
-                        className={`px-3 py-2 rounded-lg text-xs font-medium border text-center transition-all ${
-                          selectedFormat === 'thermal_80mm'
-                            ? 'border-amber-800 bg-amber-50 text-amber-950 font-bold shadow-2xs'
-                            : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
-                        }`}
-                      >
-                        <div>80mm Thermische Rol</div>
-                        <div className="text-[10px] text-stone-500 font-normal">Kassabon / Epson / Zebra</div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setSelectedFormat('label_100x150mm')}
-                        className={`px-3 py-2 rounded-lg text-xs font-medium border text-center transition-all ${
-                          selectedFormat === 'label_100x150mm'
-                            ? 'border-amber-800 bg-amber-50 text-amber-950 font-bold shadow-2xs'
-                            : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
-                        }`}
-                      >
-                        <div>100 x 150mm Sticker</div>
-                        <div className="text-[10px] text-stone-500 font-normal">Pakketlabel / Dymo 4XL</div>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Extra notitie */}
-                  <div>
-                    <label className="text-xs font-semibold text-stone-700 block mb-1">
-                      Optionele brandersnotitie / felicitatie
-                    </label>
-                    <input
-                      type="text"
-                      value={customNotes}
-                      onChange={(e) => setCustomNotes(e.target.value)}
-                      placeholder="bijv. Eerste oogst 2026 · Geniet ervan!"
-                      className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
-                    />
-                  </div>
                 </div>
+
+                {isShipping ? (
+                  /* === SHIPPING LABEL (100x150 mm) CONTROLS === */
+                  <div className="bg-white p-4 rounded-xl border border-stone-200 shadow-2xs space-y-3">
+                    <div className="flex justify-between items-center border-b border-stone-100 pb-2">
+                      <span className="text-xs font-bold text-stone-900 uppercase tracking-wide flex items-center gap-1.5">
+                        <Package className="w-3.5 h-3.5 text-amber-800" />
+                        Verzendgegevens (Doos 100×150)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleResetShippingDefaults}
+                        className="text-[11px] text-amber-900 hover:underline flex items-center gap-1 font-medium"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        Herstel
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="text-xs font-semibold text-stone-700 block mb-1">
+                          Naam ontvanger
+                        </label>
+                        <input
+                          type="text"
+                          value={recipientName}
+                          onChange={(e) => setRecipientName(e.target.value)}
+                          className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-semibold text-stone-700 block mb-1">
+                          Bedrijfsnaam (optioneel)
+                        </label>
+                        <input
+                          type="text"
+                          value={recipientCompany}
+                          onChange={(e) => setRecipientCompany(e.target.value)}
+                          placeholder="bv. BV Koffiebar"
+                          className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-semibold text-stone-700 block mb-1">
+                        Straat &amp; huisnummer
+                      </label>
+                      <input
+                        type="text"
+                        value={recipientStreet}
+                        onChange={(e) => setRecipientStreet(e.target.value)}
+                        className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2.5">
+                      <div>
+                        <label className="text-xs font-semibold text-stone-700 block mb-1">
+                          Postcode
+                        </label>
+                        <input
+                          type="text"
+                          value={recipientPostalCode}
+                          onChange={(e) => setRecipientPostalCode(e.target.value)}
+                          className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white font-mono"
+                        />
+                      </div>
+                      <div className="col-span-2">
+                        <label className="text-xs font-semibold text-stone-700 block mb-1">
+                          Gemeente / Stad
+                        </label>
+                        <input
+                          type="text"
+                          value={recipientCity}
+                          onChange={(e) => setRecipientCity(e.target.value)}
+                          className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="text-xs font-semibold text-stone-700 block mb-1">
+                          Land
+                        </label>
+                        <input
+                          type="text"
+                          value={recipientCountry}
+                          onChange={(e) => setRecipientCountry(e.target.value)}
+                          className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-semibold text-stone-700 block mb-1">
+                          Telefoon (optioneel)
+                        </label>
+                        <input
+                          type="text"
+                          value={recipientPhone}
+                          onChange={(e) => setRecipientPhone(e.target.value)}
+                          placeholder="+32 ..."
+                          className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-semibold text-stone-700 block mb-1">
+                        Trackingcode (optioneel)
+                      </label>
+                      <input
+                        type="text"
+                        value={trackingCode}
+                        onChange={(e) => setTrackingCode(e.target.value)}
+                        placeholder="bv. 32321234567890"
+                        className="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-semibold text-stone-700 block mb-1">
+                        Leverinstructie / opmerking (optioneel)
+                      </label>
+                      <input
+                        type="text"
+                        value={deliveryNote}
+                        onChange={(e) => setDeliveryNote(e.target.value)}
+                        placeholder="bv. Aanbellen of neerzetten aan achterpoortje"
+                        className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  /* === PERSONALIZED COFFEE BAG LABEL (8x8 cm) CONTROLS === */
+                  <>
+                    {orderItems.length > 1 && (
+                      <div className="bg-white p-3.5 rounded-xl border border-stone-200 shadow-2xs space-y-2">
+                        <label className="text-xs font-bold text-stone-700 block">
+                          Selecteer artikel ({orderItems.length} in bestelling):
+                        </label>
+                        <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                          {orderItems.map((itm, i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => handleSelectItem(i)}
+                              className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium border transition-colors flex justify-between items-center ${
+                                selectedItemIndex === i
+                                  ? 'border-amber-800 bg-amber-50 text-amber-950 font-bold'
+                                  : 'border-stone-200 hover:bg-stone-50 text-stone-700'
+                              }`}
+                            >
+                              <span className="truncate max-w-[200px]">{itm.productName}</span>
+                              <span className="text-[11px] opacity-70 shrink-0">
+                                {itm.variantWeight || '250g'} · {itm.quantity}×
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="bg-white p-4 rounded-xl border border-stone-200 shadow-2xs space-y-3">
+                      <div className="flex justify-between items-center border-b border-stone-100 pb-2">
+                        <span className="text-xs font-bold text-stone-900 uppercase tracking-wide flex items-center gap-1.5">
+                          <SlidersHorizontal className="w-3.5 h-3.5 text-amber-800" />
+                          Koffie-etiket (8×8 cm)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleResetCoffeeDefaults}
+                          className="text-[11px] text-amber-900 hover:underline flex items-center gap-1 font-medium"
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                          Herstel defaults
+                        </button>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-semibold text-stone-700 block mb-1">
+                          Branddatum (Roast Date)
+                        </label>
+                        <input
+                          type="date"
+                          value={roastDate}
+                          onChange={(e) => setRoastDate(e.target.value)}
+                          className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
+                        />
+                        <span className="text-[10px] text-stone-500 mt-0.5 block">
+                          T.H.T. automatisch +6 maanden: {currentCoffeeData.bestBefore}
+                        </span>
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between items-center mb-1">
+                          <label className="text-xs font-semibold text-stone-700 block">
+                            Batch / Lotnummer
+                          </label>
+                          <button
+                            type="button"
+                            onClick={handleCopyLot}
+                            className="text-[10px] text-stone-500 hover:text-stone-900 flex items-center gap-1"
+                          >
+                            {copiedNotification ? (
+                              <Check className="w-3 h-3 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                            <span>{copiedNotification ? 'Gekopieerd' : 'Kopieer'}</span>
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          value={lotNumber}
+                          onChange={(e) => setLotNumber(e.target.value.toUpperCase())}
+                          placeholder="LOT-20270101-CODE"
+                          className="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white uppercase"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-semibold text-stone-700 block mb-1">
+                          Klantnaam (&ldquo;Speciaal gebrand voor&rdquo;)
+                        </label>
+                        <input
+                          type="text"
+                          value={customerName}
+                          onChange={(e) => setCustomerName(e.target.value)}
+                          className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="text-xs font-semibold text-stone-700 block mb-1">
+                            Maalgraad
+                          </label>
+                          <select
+                            value={grindOption}
+                            onChange={(e) => setGrindOption(e.target.value)}
+                            className="w-full px-2 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
+                          >
+                            <option value="Volle bonen">Volle bonen</option>
+                            <option value="Gemalen (Filter)">Gemalen (Filter)</option>
+                            <option value="Espresso fijn">Espresso fijn</option>
+                            <option value="Filter medium">Filter medium</option>
+                            <option value="French Press grof">French Press grof</option>
+                            <option value="Moka pot">Moka pot</option>
+                            <option value="Capsule">Capsule</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-semibold text-stone-700 block mb-1">
+                            Netto Gewicht
+                          </label>
+                          <select
+                            value={weight}
+                            onChange={(e) => setWeight(e.target.value)}
+                            className="w-full px-2 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
+                          >
+                            <option value="150g">150g</option>
+                            <option value="250g">250g</option>
+                            <option value="500g">500g</option>
+                            <option value="1000g">1000g (1 kg)</option>
+                            <option value="10x Caps">10x Capsules</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-semibold text-stone-700 block mb-1">
+                          Optionele brandersnotitie
+                        </label>
+                        <input
+                          type="text"
+                          value={customNotes}
+                          onChange={(e) => setCustomNotes(e.target.value)}
+                          placeholder="bv. Vers gebrand op aanvraag — geniet ervan!"
+                          className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
 
-              {/* Right Column: Authentic Receipt Preview */}
+              {/* Right Column: True-to-Ratio Live Preview */}
               <div className="md:col-span-6 flex flex-col items-center justify-start">
                 <div className="w-full flex items-center justify-between mb-2 px-1">
                   <span className="text-xs font-bold text-stone-700 flex items-center gap-1.5">
                     <Eye className="w-3.5 h-3.5 text-amber-800" />
-                    Live Afdrukvoorbeeld ({selectedFormat === 'thermal_80mm' ? '80mm Rol' : '100x150mm'})
+                    Voorbeeld ({isShipping ? 'Doos 100×150 mm' : 'Verpakking 8×8 cm'})
                   </span>
-                  <span className="text-[10px] text-stone-500 bg-stone-200 px-2 py-0.5 rounded-full font-mono">
-                    100% Monospace Thermal
+                  <span className="text-[10px] text-stone-600 bg-stone-200 px-2 py-0.5 rounded-full font-mono">
+                    {isShipping ? '100 × 150 mm' : '80 × 80 mm'}
                   </span>
                 </div>
 
-                <div className="w-full flex justify-center py-2 max-h-[520px] overflow-y-auto">
+                <div className="w-full flex justify-center py-2 max-h-[540px] overflow-y-auto">
                   <ReceiptLabelTemplate
                     order={order}
                     item={activeItem}
@@ -439,6 +697,17 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
                       weight,
                       customNotes,
                     }}
+                    shippingOverrides={{
+                      recipientName,
+                      recipientCompany: recipientCompany.trim() || undefined,
+                      recipientStreet,
+                      recipientPostalCode,
+                      recipientCity,
+                      recipientCountry,
+                      recipientPhone: recipientPhone.trim() || undefined,
+                      trackingCode: trackingCode.trim() || undefined,
+                      deliveryNote: deliveryNote.trim() || undefined,
+                    }}
                     format={selectedFormat}
                     isInteractivePreview={true}
                   />
@@ -446,23 +715,25 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
               </div>
             </div>
 
-            {/* Modal Footer with Actions */}
+            {/* Modal Footer */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 border-t border-stone-200 bg-stone-50">
               <div className="text-xs text-stone-500 text-center sm:text-left">
-                <span>Direct verzenden via geïsoleerde iframe-driver.</span>
+                {isShipping
+                  ? 'Formaat 100 × 150 mm (geschikt voor pakket- / doosetiketprinter).'
+                  : 'Formaat 80 × 80 mm (8 × 8 cm vierkant koffie-etiket).'}
               </div>
 
               <div className="flex items-center gap-2.5 w-full sm:w-auto">
-                {orderItems.length > 1 && (
+                {!isShipping && totalBagCount > 1 && (
                   <button
                     type="button"
-                    onClick={triggerPrintAllItems}
+                    onClick={triggerPrintAllCoffeeLabels}
                     disabled={isPrinting}
                     className="w-full sm:w-auto px-3.5 py-2 text-xs font-bold rounded-xl border border-stone-300 bg-white hover:bg-stone-100 text-stone-700 transition-colors inline-flex items-center justify-center gap-1.5"
-                    title={`Druk alle ${orderItems.length} zak-etiketten achter elkaar af`}
+                    title={`Druk alle ${totalBagCount} koffie-etiketten (8×8 cm) in één printopdracht af`}
                   >
                     <Printer className="w-3.5 h-3.5 text-stone-500" />
-                    <span>Druk Alle ({orderItems.length}) Etiketten Af</span>
+                    <span>Alle ({Math.min(totalBagCount, 50)}) 8×8</span>
                   </button>
                 )}
 
@@ -476,12 +747,18 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => triggerPrint(currentLabelData)}
+                  onClick={triggerPrint}
                   disabled={isPrinting}
                   className="w-full sm:w-auto px-5 py-2 text-xs font-bold rounded-xl bg-stone-900 hover:bg-stone-800 text-white shadow-sm transition-all inline-flex items-center justify-center gap-2"
                 >
                   <Printer className="w-4 h-4 text-amber-300" />
-                  <span>{isPrinting ? 'Afdrukken...' : 'Direct Afdrukken'}</span>
+                  <span>
+                    {isPrinting
+                      ? 'Afdrukken...'
+                      : isShipping
+                        ? 'Verzendetiket 100×150 Afdrukken'
+                        : 'Koffie-etiket 8×8 Afdrukken'}
+                  </span>
                 </button>
               </div>
             </div>

@@ -2,6 +2,11 @@
 export {
   ReceiptLabelTemplate,
   resolveReceiptData,
+  resolveShippingLabelData,
   generateReceiptHtml,
+  generateCoffeeBagLabelHtml,
+  generateMultipleCoffeeBagLabelsHtml,
+  generateShippingLabelHtml,
+  normalizeLabelFormat,
   printReceiptViaIframe,
 } from './ReceiptLabelTemplate.tsx';
