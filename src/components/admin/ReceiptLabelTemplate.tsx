@@ -345,14 +345,20 @@ export function resolveReceiptData(
         minute: '2-digit',
       });
 
-  const customerName = order?.customerName || 'Koffieliefhebber';
-  const customerEmail = order?.customerEmail;
+  const customerName =
+    overrides?.customerName !== undefined
+      ? overrides.customerName
+      : order?.customerName || 'Koffieliefhebber';
+  const customerEmail = overrides?.customerEmail ?? order?.customerEmail;
   const invoiceNumber = formatInvoiceNumber(order, orderNumber);
 
   const fallbackItem = order?.items && order.items.length > 0 ? order.items[0] : null;
   const effectiveItem = item || fallbackItem;
 
-  const productName = effectiveItem?.productName || 'Maison Milau Specialty Roast';
+  const productName =
+    overrides?.productName !== undefined
+      ? overrides.productName
+      : effectiveItem?.productName || 'Maison Milau Specialty Roast';
   const weight = overrides?.weight || effectiveItem?.variantWeight || '250g';
   const grindOption = overrides?.grindOption || effectiveItem?.grindOption || 'Volle bonen';
 
