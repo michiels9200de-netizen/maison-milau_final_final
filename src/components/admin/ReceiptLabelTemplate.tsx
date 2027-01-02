@@ -391,13 +391,14 @@ export function resolveReceiptData(
     todayIso;
 
   const resolvedLotNumber =
-    overrides?.lotNumber ||
-    (itemAny.lot_number as string) ||
-    (itemAny.lotNumber as string) ||
-    (orderAny?.lot_number as string) ||
-    (orderAny?.lotNumber as string) ||
-    (orderAny?.batchNumber as string) ||
-    `LOT-${todayDigits}-${coffeeCode}`;
+    overrides?.lotNumber !== undefined
+      ? overrides.lotNumber
+      : (itemAny.lot_number as string) ||
+        (itemAny.lotNumber as string) ||
+        (orderAny?.lot_number as string) ||
+        (orderAny?.lotNumber as string) ||
+        (orderAny?.batchNumber as string) ||
+        `LOT-${todayDigits}-${coffeeCode}`;
 
   // Best before: 6 months after roast date (EU 1169/2011)
   let bestBefore = '';
@@ -837,7 +838,11 @@ function buildCoffee80x80BodyHtml(data: ReceiptLabelData): string {
         </div>
         <div class="mm-dedication">
           <span class="mm-rule"></span>
-          <span class="mm-ded-text">Speciaal gebrand voor <strong>${escapeHtml(data.customerName)}</strong></span>
+          <span class="mm-ded-text">${
+            data.customerName.trim()
+              ? `Speciaal gebrand voor <strong>${escapeHtml(data.customerName)}</strong>`
+              : `Vers gebrand op aanvraag`
+          }</span>
           <span class="mm-rule"></span>
         </div>
       </div>
@@ -1719,6 +1724,8 @@ interface ReceiptLabelTemplateProps {
   item?: Partial<CartItem>;
   overrides?: Partial<ReceiptLabelData>;
   shippingOverrides?: Partial<ShippingLabelData>;
+  resolvedData?: ReceiptLabelData;
+  resolvedShippingData?: ShippingLabelData;
   format?: ReceiptLabelFormat;
   className?: string;
   isInteractivePreview?: boolean;
@@ -1735,6 +1742,8 @@ export const ReceiptLabelTemplate: React.FC<ReceiptLabelTemplateProps> = ({
   item,
   overrides,
   shippingOverrides,
+  resolvedData,
+  resolvedShippingData,
   format = 'coffee_80x80mm',
   className = '',
   isInteractivePreview = false,
@@ -1742,7 +1751,7 @@ export const ReceiptLabelTemplate: React.FC<ReceiptLabelTemplateProps> = ({
   const canonical = normalizeLabelFormat(format);
 
   if (canonical === 'shipping_100x150mm') {
-    const ship = resolveShippingLabelData(order, shippingOverrides);
+    const ship = resolvedShippingData || resolveShippingLabelData(order, shippingOverrides);
     const qrImgSrc = buildQrImgUrl(ship.qrUrl, 160);
     const barcode = buildCode128BSvg(ship.barcodeValue, 58);
     const visibleItems = ship.items.slice(0, 6);
@@ -1969,7 +1978,7 @@ export const ReceiptLabelTemplate: React.FC<ReceiptLabelTemplateProps> = ({
   }
 
   // Default: Pure Black & White 80×80 mm (8×8 cm) coffee packaging label
-  const data = resolveReceiptData(order, item, overrides);
+  const data = resolvedData || resolveReceiptData(order, item, overrides);
   const qrImgSrc = buildQrImgUrl(
     data.qrUrl || `https://www.maison-milau.be/order/${encodeURIComponent(data.orderNumber)}`,
     150

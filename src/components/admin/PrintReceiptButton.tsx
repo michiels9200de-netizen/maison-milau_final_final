@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Printer,
   X,
@@ -109,9 +109,17 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
   );
   const [deliveryNote, setDeliveryNote] = useState('');
 
-  // Keep fields synced whenever the modal opens for a different order
+  // Keep fields synced whenever the modal opens or switches to a different order
+  const lastSyncedKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      lastSyncedKeyRef.current = null;
+      return;
+    }
+    const orderKey = `${order?.id || ''}:${order?.orderNumber || ''}`;
+    if (lastSyncedKeyRef.current === orderKey) return;
+    lastSyncedKeyRef.current = orderKey;
+
     const freshCoffee = resolveReceiptData(order, activeItem);
     setRoastDate(freshCoffee.roastDate);
     setLotNumber(freshCoffee.lotNumber);
@@ -700,13 +708,20 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
                       </div>
 
                       <div>
-                        <label className="text-xs font-semibold text-stone-700 block mb-1">
+                        <label
+                          htmlFor="coffee-customer-name"
+                          className="text-xs font-semibold text-stone-700 block mb-1"
+                        >
                           Klantnaam (&ldquo;Speciaal gebrand voor&rdquo;)
                         </label>
                         <input
+                          id="coffee-customer-name"
+                          name="coffeeCustomerName"
                           type="text"
                           value={customerName}
                           onChange={(e) => setCustomerName(e.target.value)}
+                          placeholder="bv. Naam op het koffiezakje"
+                          autoComplete="off"
                           className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
                         />
                       </div>
@@ -811,30 +826,8 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
                   <ReceiptLabelTemplate
                     order={order}
                     item={activeItem}
-                    overrides={{
-                      roastDate,
-                      lotNumber,
-                      customerName,
-                      grindOption,
-                      weight,
-                      dossierSummary,
-                      flavourNotes: parsedFlavourNotes.length > 0 ? parsedFlavourNotes : undefined,
-                      customNotes,
-                    }}
-                    shippingOverrides={{
-                      recipientName,
-                      recipientCompany: recipientCompany.trim() || undefined,
-                      recipientStreet,
-                      recipientPostalCode,
-                      recipientCity,
-                      recipientCountry,
-                      recipientPhone: recipientPhone.trim() || undefined,
-                      trackingCode: trackingCode.trim() || undefined,
-                      coliLabel: coliLabel.trim() || '1/1',
-                      grossWeightLabel: grossWeightLabel.trim() || undefined,
-                      serviceLevel,
-                      deliveryNote: deliveryNote.trim() || undefined,
-                    }}
+                    resolvedData={currentCoffeeData}
+                    resolvedShippingData={currentShippingData}
                     format={selectedFormat}
                     isInteractivePreview={true}
                   />
