@@ -82,6 +82,7 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
   const [roastDate, setRoastDate] = useState(initialCoffee.roastDate);
   const [lotNumber, setLotNumber] = useState(initialCoffee.lotNumber);
   const [customerName, setCustomerName] = useState(initialCoffee.customerName);
+  const [showDedication, setShowDedication] = useState(true);
   const [grindOption, setGrindOption] = useState(initialCoffee.grindOption);
   const [weight, setWeight] = useState(initialCoffee.weight);
   const [dossierSummary, setDossierSummary] = useState(initialCoffee.dossierSummary || '');
@@ -124,6 +125,7 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
     setRoastDate(freshCoffee.roastDate);
     setLotNumber(freshCoffee.lotNumber);
     setCustomerName(freshCoffee.customerName);
+    setShowDedication(true);
     setGrindOption(freshCoffee.grindOption);
     setWeight(freshCoffee.weight);
     setDossierSummary(freshCoffee.dossierSummary || '');
@@ -160,6 +162,7 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
     setRoastDate(fresh.roastDate);
     setLotNumber(fresh.lotNumber);
     setCustomerName(fresh.customerName);
+    setShowDedication(true);
     setGrindOption(fresh.grindOption);
     setWeight(fresh.weight);
     setDossierSummary(fresh.dossierSummary || '');
@@ -199,6 +202,7 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
         roastDate,
         lotNumber,
         customerName,
+        showDedication,
         grindOption,
         weight,
         dossierSummary,
@@ -211,6 +215,7 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
       roastDate,
       lotNumber,
       customerName,
+      showDedication,
       grindOption,
       weight,
       dossierSummary,
@@ -283,6 +288,7 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
               lotNumber:
                 orderItems.length > 1 || qty > 1 ? `${lotNumber}-${i + 1}` : lotNumber,
               customerName,
+              showDedication,
               customNotes,
             })
           );
@@ -708,22 +714,47 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
                       </div>
 
                       <div>
-                        <label
-                          htmlFor="coffee-customer-name"
-                          className="text-xs font-semibold text-stone-700 block mb-1"
-                        >
-                          Klantnaam (&ldquo;Speciaal gebrand voor&rdquo;)
-                        </label>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <label
+                            htmlFor="coffee-customer-name"
+                            className="text-xs font-semibold text-stone-700"
+                          >
+                            Klantnaam (&ldquo;Speciaal gebrand voor&rdquo;)
+                          </label>
+                          <label
+                            htmlFor="coffee-show-dedication"
+                            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-stone-600 cursor-pointer select-none"
+                          >
+                            <input
+                              id="coffee-show-dedication"
+                              type="checkbox"
+                              checked={showDedication}
+                              onChange={(e) => setShowDedication(e.target.checked)}
+                              className="w-3.5 h-3.5 rounded border-stone-300 text-amber-900 focus:ring-amber-900 accent-amber-900"
+                            />
+                            <span>Tonen op etiket</span>
+                          </label>
+                        </div>
                         <input
                           id="coffee-customer-name"
                           name="coffeeCustomerName"
                           type="text"
                           value={customerName}
                           onChange={(e) => setCustomerName(e.target.value)}
+                          disabled={!showDedication}
                           placeholder="bv. Naam op het koffiezakje"
                           autoComplete="off"
-                          className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
+                          className={`w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 ${
+                            showDedication
+                              ? 'bg-white text-stone-900'
+                              : 'bg-stone-100 text-stone-400 cursor-not-allowed'
+                          }`}
                         />
+                        {!showDedication && (
+                          <span className="text-[10px] text-stone-500 mt-0.5 block">
+                            &ldquo;Speciaal gebrand voor&rdquo; wordt weggelaten op het 8×8 etiket.
+                          </span>
+                        )}
                       </div>
 
                       <div className="grid grid-cols-2 gap-2.5">

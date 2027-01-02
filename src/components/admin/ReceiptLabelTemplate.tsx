@@ -80,6 +80,7 @@ export interface ReceiptLabelData {
   orderNumber: string;
   orderDate: string;
   customerName: string;
+  showDedication?: boolean;
   customerEmail?: string;
   productName: string;
   dossierSummary?: string;
@@ -482,6 +483,7 @@ export function resolveReceiptData(
     orderNumber,
     orderDate,
     customerName,
+    showDedication: overrides?.showDedication !== undefined ? overrides.showDedication : true,
     customerEmail,
     productName,
     dossierSummary: rawDossierSummary,
@@ -836,7 +838,9 @@ function buildCoffee80x80BodyHtml(data: ReceiptLabelData): string {
         <div class="mm-logo-wrap">
           <img class="mm-logo" src="${escapeHtml(logoSrc)}" alt="Maison Milau" />
         </div>
-        <div class="mm-dedication">
+        ${
+          data.showDedication !== false
+            ? `<div class="mm-dedication">
           <span class="mm-rule"></span>
           <span class="mm-ded-text">${
             data.customerName.trim()
@@ -844,7 +848,9 @@ function buildCoffee80x80BodyHtml(data: ReceiptLabelData): string {
               : `Vers gebrand op aanvraag`
           }</span>
           <span class="mm-rule"></span>
-        </div>
+        </div>`
+            : ''
+        }
       </div>
 
       <!-- MIDDLE: UNIQUE TITLE, FULL STORY, NON-DUPLICATED META & HACCP -->
@@ -2013,16 +2019,18 @@ export const ReceiptLabelTemplate: React.FC<ReceiptLabelTemplateProps> = ({
               />
             </div>
 
-            <div className="flex items-center gap-1.5 mb-0.5">
-              <span className="flex-1 h-px bg-black" />
-              <span
-                className="text-[9.5px] italic text-black truncate max-w-[265px]"
-                style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
-              >
-                Speciaal gebrand voor <strong className="not-italic">{data.customerName}</strong>
-              </span>
-              <span className="flex-1 h-px bg-black" />
-            </div>
+            {data.showDedication !== false && (
+              <div className="flex items-center gap-1.5 mb-0.5">
+                <span className="flex-1 h-px bg-black" />
+                <span
+                  className="text-[9.5px] italic text-black truncate max-w-[265px]"
+                  style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+                >
+                  Speciaal gebrand voor <strong className="not-italic">{data.customerName}</strong>
+                </span>
+                <span className="flex-1 h-px bg-black" />
+              </div>
+            )}
           </div>
 
           {/* Middle: Unique Title, Full Story, Non-Duplicated Meta & HACCP */}
