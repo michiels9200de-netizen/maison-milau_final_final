@@ -1,7 +1,9 @@
 import React from 'react';
-import { Order, CartItem } from '../../types';
+import { Order, CartItem, Product } from '../../types';
 import { getCoffeeDossier } from '../../data/coffeeDiscoveryHelpers';
+import { SHOP_PRODUCTS } from '../../data/shopData';
 import { CONFIG } from '../../config';
+import { buildCode128BSvg } from '../../utils/barcode128';
 
 export type ReceiptLabelFormat =
   | 'shipping_100x150mm'
@@ -11,6 +13,8 @@ export type ReceiptLabelFormat =
   | 'thermal_80mm';
 
 export type CanonicalLabelFormat = 'shipping_100x150mm' | 'coffee_80x80mm';
+
+export type ShippingServiceLevel = 'AUTO' | 'STANDARD' | 'PRIOR' | 'LOCAL';
 
 export function normalizeLabelFormat(format?: ReceiptLabelFormat | string): CanonicalLabelFormat {
   if (format === 'shipping_100x150mm' || format === 'label_100x150mm') {
@@ -28,21 +32,74 @@ const ROASTERY_VAT = `BTW ${CONFIG.vatNumber}`; // BTW BE 1041.542.844
 const ROASTERY_EMAIL = CONFIG.supportEmail; // info@maison-milau.be
 const ROASTERY_WEBSITE = 'www.maison-milau.be';
 
+const EU_COUNTRY_CODES = new Set([
+  'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR',
+  'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK',
+]);
+
+interface CountryMeta {
+  iso: string;
+  intlLabel: string;
+}
+
+function resolveCountryMeta(countryInput?: string): CountryMeta {
+  const raw = (countryInput || 'België').trim();
+  const c = raw.toLowerCase();
+
+  if (c === 'be' || c.includes('belg')) return { iso: 'BE', intlLabel: 'BELGIUM / BELGIË' };
+  if (c === 'nl' || c.includes('nederl') || c.includes('netherl') || c.includes('holland'))
+    return { iso: 'NL', intlLabel: 'NETHERLANDS / NEDERLAND' };
+  if (c === 'fr' || c.includes('frank') || c.includes('franc'))
+    return { iso: 'FR', intlLabel: 'FRANCE' };
+  if (c === 'de' || c.includes('duits') || c.includes('german') || c.includes('deutsch'))
+    return { iso: 'DE', intlLabel: 'GERMANY / DUITSLAND' };
+  if (c === 'lu' || c.includes('luxem')) return { iso: 'LU', intlLabel: 'LUXEMBOURG' };
+  if (c === 'gb' || c === 'uk' || c.includes('verenigd konink') || c.includes('united king') || c.includes('engeland'))
+    return { iso: 'GB', intlLabel: 'UNITED KINGDOM' };
+  if (c === 'es' || c.includes('span') || c.includes('spain')) return { iso: 'ES', intlLabel: 'SPAIN / SPANJE' };
+  if (c === 'it' || c.includes('ital')) return { iso: 'IT', intlLabel: 'ITALY / ITALIË' };
+  if (c === 'pt' || c.includes('portug')) return { iso: 'PT', intlLabel: 'PORTUGAL' };
+  if (c === 'at' || c.includes('oostenr') || c.includes('austr')) return { iso: 'AT', intlLabel: 'AUSTRIA / OOSTENRIJK' };
+  if (c === 'ch' || c.includes('zwits') || c.includes('switz') || c.includes('schweiz'))
+    return { iso: 'CH', intlLabel: 'SWITZERLAND / ZWITSERLAND' };
+  if (c === 'dk' || c.includes('denem') || c.includes('denm')) return { iso: 'DK', intlLabel: 'DENMARK' };
+  if (c === 'se' || c.includes('zwed') || c.includes('swed')) return { iso: 'SE', intlLabel: 'SWEDEN' };
+  if (c === 'no' || c.includes('noor') || c.includes('norw')) return { iso: 'NO', intlLabel: 'NORWAY' };
+  if (c === 'ie' || c.includes('ierl') || c.includes('irel')) return { iso: 'IE', intlLabel: 'IRELAND' };
+  if (c === 'pl' || c.includes('polen') || c.includes('polan')) return { iso: 'PL', intlLabel: 'POLAND' };
+  if (c === 'us' || c === 'usa' || c.includes('verenigde staten') || c.includes('united states'))
+    return { iso: 'US', intlLabel: 'UNITED STATES' };
+  if (c === 'ca' || c.includes('canad')) return { iso: 'CA', intlLabel: 'CANADA' };
+
+  const letters = raw.replace(/[^a-zA-Z]/g, '').toUpperCase();
+  const iso = letters.length === 2 ? letters : letters.slice(0, 2) || 'BE';
+  return { iso, intlLabel: raw.toUpperCase() };
+}
+
 export interface ReceiptLabelData {
   orderNumber: string;
   orderDate: string;
   customerName: string;
   customerEmail?: string;
   productName: string;
+  dossierSummary?: string;
   origin?: string;
   varietal?: string;
   processingMethod?: string;
   roastLevel?: string;
+  brewAdvice?: string;
+  legalProductName: string;
+  ingredientsText: string;
+  allergensText: string;
+  storageText: string;
   grindOption: string;
   weight: string;
+  weightDisplay: string;
   roastDate: string;
+  roastDateDisplay: string;
   lotNumber: string;
   bestBefore: string;
+  bestBeforeDisplay: string;
   flavourNotes?: string[];
   scaScore?: string;
   invoiceNumber?: string;
@@ -68,29 +125,40 @@ export interface ShippingLabelData {
   invoiceNumber: string;
   orderDateShort: string;
   trackingCode?: string;
+  barcodeValue: string;
   // Sender (Maison Milau)
   senderName: string;
   senderStreet: string;
+  senderPostalCode: string;
   senderCity: string;
   senderCountry: string;
+  senderCountryIso: string;
   senderPhone: string;
   senderEmail: string;
   senderVat: string;
   senderWebsite: string;
-  // Recipient
+  // Recipient (UPU international standard)
   recipientName: string;
   recipientCompany?: string;
   recipientStreet: string;
   recipientPostalCode: string;
   recipientCity: string;
   recipientCountry: string;
+  recipientCountryIso: string;
+  recipientCountryIntl: string;
   recipientPhone?: string;
   recipientEmail?: string;
-  // Delivery & package info
-  deliveryBadge: string;
+  // Service & Parcel info
+  serviceLevel: ShippingServiceLevel;
+  serviceBadge: string;
+  routingBanner: string;
   isLocalFreeDelivery: boolean;
+  isInternational: boolean;
+  isNonEu: boolean;
+  coliLabel: string;
   totalItemsCount: number;
-  totalWeightLabel: string;
+  netWeightLabel: string;
+  grossWeightLabel: string;
   items: ShippingLabelItemSummary[];
   deliveryNote?: string;
   qrUrl: string;
@@ -105,10 +173,32 @@ function escapeHtml(value: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
+function getLogoAbsoluteUrl(): string {
+  const origin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://www.maison-milau.be';
+  return `${origin}/images/logo-header.png`;
+}
+
+function formatDateBE(isoDate?: string): string {
+  if (!isoDate) return '';
+  const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (match) {
+    return `${match[3]}/${match[2]}/${match[1]}`;
+  }
+  const d = new Date(isoDate);
+  if (!isNaN(d.getTime())) {
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  }
+  return isoDate;
+}
+
 function parseWeightToGrams(weightLabel?: string): number {
   if (!weightLabel) return 250;
   const raw = weightLabel.toLowerCase().replace(',', '.').trim();
-  if (raw.includes('cap')) return 60; // ~10 capsules box
+  if (raw.includes('cap')) return 60;
   const kgMatch = raw.match(/(\d+(?:\.\d+)?)\s*kg/);
   if (kgMatch) return Math.round(parseFloat(kgMatch[1]) * 1000);
   const gMatch = raw.match(/(\d+(?:\.\d+)?)\s*g/);
@@ -117,7 +207,17 @@ function parseWeightToGrams(weightLabel?: string): number {
   return Number.isFinite(num) && num > 0 ? Math.round(num) : 250;
 }
 
-function formatTotalWeight(grams: number): string {
+function formatLegalWeight(weightLabel?: string): string {
+  const raw = (weightLabel || '250g').trim();
+  if (raw.toLowerCase().includes('cap')) return raw;
+  const gMatch = raw.match(/^(\d+(?:[.,]\d+)?)\s*g$/i);
+  if (gMatch) return `${gMatch[1]} g ℮`;
+  const kgMatch = raw.match(/^(\d+(?:[.,]\d+)?)\s*kg$/i);
+  if (kgMatch) return `${kgMatch[1]} kg ℮`;
+  return `${raw} ℮`;
+}
+
+function formatWeightKgOrG(grams: number): string {
   if (grams >= 1000) {
     const kg = grams / 1000;
     return `${kg.toFixed(kg % 1 === 0 ? 1 : 2).replace('.', ',')} kg`;
@@ -131,6 +231,7 @@ function buildInvoiceQrUrl(invoiceNumber: string): string {
   return `${originUrl}/api/invoices/${encodeURIComponent(invoiceNumber)}/pdf`;
 }
 
+// Strict pure monochrome black & white QR code for thermal printers
 function buildQrImgUrl(url: string, size = 180): string {
   const encoded = encodeURIComponent(url);
   return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encoded}&bgcolor=FFFFFF&color=000000&margin=0&format=svg`;
@@ -151,9 +252,72 @@ function formatInvoiceNumber(order: Partial<Order>, orderNumber: string): string
   );
 }
 
+function findMatchingShopProduct(item?: Partial<CartItem> | null): Product | undefined {
+  if (!item) return undefined;
+  const rawId = (item.productId || '').trim();
+  const cleanId = rawId.replace(/^prod-/, '');
+  const byId = SHOP_PRODUCTS.find(
+    (p) => p.id === rawId || p.id === cleanId || p.catalogSlug === rawId || p.catalogSlug === cleanId
+  );
+  if (byId) return byId;
+
+  const nameLower = (item.productName || '').toLowerCase();
+  if (!nameLower) return undefined;
+
+  const bySku = SHOP_PRODUCTS.find((p) => nameLower.includes(p.sku.toLowerCase()));
+  if (bySku) return bySku;
+
+  const originKeywords = [
+    { key: 'rwanda', id: 'so-rwanda-muyongwe' },
+    { key: 'muyongwe', id: 'so-rwanda-muyongwe' },
+    { key: 'ethiopi', id: 'so-ethiopia-sidamo-shentawene' },
+    { key: 'sidamo', id: 'so-ethiopia-sidamo-shentawene' },
+    { key: 'shentawene', id: 'so-ethiopia-sidamo-shentawene' },
+    { key: 'thailand', id: 'so-thailand-khun-lao' },
+    { key: 'khun lao', id: 'so-thailand-khun-lao' },
+    { key: 'uganda', id: 'so-uganda-zombo-jukia' },
+    { key: 'oeganda', id: 'so-uganda-zombo-jukia' },
+    { key: 'zombo', id: 'so-uganda-zombo-jukia' },
+    { key: 'indonesi', id: 'so-indonesia-frinsa' },
+    { key: 'frinsa', id: 'so-indonesia-frinsa' },
+    { key: 'kenya', id: 'so-kenya-murue-kavutiri' },
+    { key: 'kenia', id: 'so-kenya-murue-kavutiri' },
+    { key: 'kavutiri', id: 'so-kenya-murue-kavutiri' },
+    { key: 'colombia', id: 'so-colombia-pink-bourbon' },
+    { key: 'pink bourbon', id: 'so-colombia-pink-bourbon' },
+  ];
+
+  const match = originKeywords.find((k) => nameLower.includes(k.key));
+  if (match) {
+    return SHOP_PRODUCTS.find((p) => p.id === match.id);
+  }
+  return undefined;
+}
+
+function getLegalProductName(grindOption: string): string {
+  const g = grindOption.toLowerCase();
+  if (g.includes('cap')) return 'Gebrande en gemalen koffie in capsules';
+  if (g.includes('bonen')) return 'Gebrande koffiebonen';
+  return 'Gemalen gebrande koffie';
+}
+
+function shortenText(text: string | undefined, maxChars: number): string {
+  if (!text) return '';
+  const cleaned = text.replace(/\s+/g, ' ').trim();
+  if (cleaned.length <= maxChars) return cleaned;
+  const cut = cleaned.slice(0, maxChars);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace > maxChars * 0.6 ? cut.slice(0, lastSpace) : cut).replace(/[,;:.–-]+$/, '')}…`;
+}
+
+function cleanScaDisplay(score?: string): string {
+  if (!score) return '';
+  return score.replace(/\(SCA\)/gi, '').replace(/PTS/gi, '').trim();
+}
+
 /**
- * Intelligent helper to resolve personalized 8x8 cm coffee bag label data
- * from Order & CartItem (pre-existing roast/lot data or smart defaults)
+ * Resolves personalized 80x80 mm (8x8 cm) coffee bag label data with FULL dossier description,
+ * origin/processing/varietal metadata, HACCP traceability, and EU 1169/2011 / FAVV compliance.
  */
 export function resolveReceiptData(
   order: Partial<Order>,
@@ -189,19 +353,25 @@ export function resolveReceiptData(
   const effectiveItem = item || fallbackItem;
 
   const productName = effectiveItem?.productName || 'Maison Milau Specialty Roast';
-  const weight = effectiveItem?.variantWeight || '250g';
-  const grindOption = effectiveItem?.grindOption || 'Volle bonen';
+  const weight = overrides?.weight || effectiveItem?.variantWeight || '250g';
+  const grindOption = overrides?.grindOption || effectiveItem?.grindOption || 'Volle bonen';
 
-  const productId = effectiveItem?.productId || '';
+  const matchedProduct = findMatchingShopProduct(effectiveItem);
+  const productId = effectiveItem?.productId || matchedProduct?.id || '';
   const cleanId = productId.replace(/^prod-/, '');
-  const dossier = getCoffeeDossier(cleanId) || getCoffeeDossier(productId);
+  const dossier =
+    getCoffeeDossier(cleanId) ||
+    getCoffeeDossier(productId) ||
+    (matchedProduct?.catalogSlug ? getCoffeeDossier(matchedProduct.catalogSlug) : undefined);
 
   const coffeeCode =
-    productName
-      .replace(/^(milau|maison milau)\s*/i, '')
-      .slice(0, 4)
-      .toUpperCase()
-      .replace(/[^A-Z0-9]/g, '') || 'MLU';
+    (matchedProduct?.sku?.split('-').pop() ||
+      productName
+        .replace(/^(milau|maison milau)\s*/i, '')
+        .slice(0, 4)
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '')) ||
+    'MLU';
 
   const orderAny = order as Record<string, unknown>;
   const itemAny = (effectiveItem || {}) as Record<string, unknown>;
@@ -223,6 +393,7 @@ export function resolveReceiptData(
     (orderAny?.batchNumber as string) ||
     `LOT-${todayDigits}-${coffeeCode}`;
 
+  // Best before: 6 months after roast date (EU 1169/2011)
   let bestBefore = '';
   try {
     const rDate = new Date(resolvedRoastDate);
@@ -230,7 +401,7 @@ export function resolveReceiptData(
       rDate.setMonth(rDate.getMonth() + 6);
       bestBefore = rDate.toISOString().slice(0, 10);
     } else {
-      bestBefore = 'Zie verpakking (+6M)';
+      bestBefore = 'Zie branddatum (+6M)';
     }
   } catch {
     bestBefore = '6 maanden na branddatum';
@@ -238,19 +409,66 @@ export function resolveReceiptData(
 
   const origin =
     overrides?.origin ||
-    dossier?.originStory?.slice(0, 58) ||
-    'Specialty Arabica Selectie';
-  const varietal = overrides?.varietal || dossier?.varietyInfo || '100% Arabica';
-  const processingMethod =
-    overrides?.processingMethod || 'Handgeplukt · Ambachtelijk gebrand';
-  const roastLevel = overrides?.roastLevel || 'Medium Branding';
-  const scaScore =
-    overrides?.scaScore || (dossier as { scaScore?: string })?.scaScore || '';
-  const flavourNotes =
-    overrides?.flavourNotes ||
-    dossier?.signatureCharacteristics?.slice(0, 3) ||
-    ['Chocolade', 'Karamel', 'Noten'];
+    matchedProduct?.originRegion ||
+    dossier?.originStory ||
+    'Single Origin Specialty Arabica';
 
+  const varietal =
+    overrides?.varietal ||
+    matchedProduct?.variety ||
+    dossier?.varietyInfo ||
+    '100% Arabica';
+
+  const processingMethod =
+    overrides?.processingMethod ||
+    matchedProduct?.processingMethod ||
+    'Ambachtelijk gebrand';
+
+  // Full rich description from product dossier instead of tiny teaser
+  const rawDossierSummary =
+    overrides?.dossierSummary !== undefined
+      ? overrides.dossierSummary
+      : matchedProduct?.description ||
+        dossier?.story ||
+        matchedProduct?.shortDescription ||
+        'Zorgvuldig geselecteerde specialty koffie van hoge kwaliteit, met aandacht voor herkomst, terroir en smaakbalans. In kleine batches vers gebrand in ons atelier te Oudegem.';
+
+  const rawNotes =
+    overrides?.flavourNotes && overrides.flavourNotes.length > 0
+      ? overrides.flavourNotes
+      : matchedProduct?.tastingNotes && matchedProduct.tastingNotes.length > 0
+        ? matchedProduct.tastingNotes
+        : dossier?.signatureCharacteristics && dossier.signatureCharacteristics.length > 0
+          ? dossier.signatureCharacteristics
+          : ['Chocolade', 'Karamel', 'Geroosterde noot'];
+
+  const scaRaw =
+    overrides?.scaScore ||
+    matchedProduct?.scaScore ||
+    matchedProduct?.cuppingScore ||
+    (dossier as { scaScore?: string })?.scaScore ||
+    '';
+  const scaScore = cleanScaDisplay(scaRaw);
+
+  const brewAdvice =
+    overrides?.brewAdvice ||
+    (dossier?.brewingAdvice
+      ? `${dossier.brewingAdvice.recommendedMethod} · ${dossier.brewingAdvice.temperature} · ${dossier.brewingAdvice.ratio.split('/')[0].trim()}`
+      : 'Filter / Espresso · 92–94 °C');
+
+  const isInfusedWithAlmond = productName.toLowerCase().includes('amandel');
+  const allergensText = isInfusedWithAlmond
+    ? 'Bevat sporen van noten (amandel).'
+    : 'Geen allergenen.';
+
+  const ingredientsText = isInfusedWithAlmond
+    ? 'Ingred.: koffie (Coffea arabica), natuurlijk amandelaroma.'
+    : 'Ingred.: 100% arabica.';
+
+  const storageText = 'Koel, droog & donker; sluit na opening.';
+
+  const legalProductName = getLegalProductName(grindOption);
+  const roastLevel = overrides?.roastLevel || 'Ambachtelijke Branding';
   const qrUrl = overrides?.qrUrl || buildInvoiceQrUrl(invoiceNumber);
 
   return {
@@ -259,16 +477,25 @@ export function resolveReceiptData(
     customerName,
     customerEmail,
     productName,
+    dossierSummary: rawDossierSummary,
     origin,
     varietal,
     processingMethod,
     roastLevel,
+    brewAdvice,
+    legalProductName,
+    ingredientsText,
+    allergensText,
+    storageText,
     grindOption,
     weight,
+    weightDisplay: formatLegalWeight(weight),
     roastDate: resolvedRoastDate,
+    roastDateDisplay: formatDateBE(resolvedRoastDate),
     lotNumber: resolvedLotNumber,
     bestBefore,
-    flavourNotes,
+    bestBeforeDisplay: formatDateBE(bestBefore),
+    flavourNotes: rawNotes.slice(0, 4),
     scaScore,
     invoiceNumber,
     qrUrl,
@@ -279,12 +506,11 @@ export function resolveReceiptData(
     roasteryEmail: ROASTERY_EMAIL,
     roasteryWebsite: ROASTERY_WEBSITE,
     customNotes: overrides?.customNotes,
-    ...overrides,
   };
 }
 
 /**
- * Resolves shipping box label data (100x150mm) from an Order and optional overrides.
+ * Resolves international-standard shipping box label data (100x150 mm / 4x6 in).
  */
 export function resolveShippingLabelData(
   order: Partial<Order>,
@@ -317,28 +543,48 @@ export function resolveShippingLabelData(
   const recipientPostalCode = (overrides?.recipientPostalCode ?? (addr?.postalCode || '')).trim();
   const recipientCity = (overrides?.recipientCity ?? (addr?.city || '')).trim();
   const recipientCountry = (overrides?.recipientCountry ?? (addr?.country || 'België')).trim();
+  const countryMeta = resolveCountryMeta(recipientCountry);
 
   const recipientPhone =
     overrides?.recipientPhone ??
-    String(
-      orderAny.customerPhone ||
-        orderAny.phone ||
-        addrAny.phone ||
-        ''
-    ).trim();
+    String(orderAny.customerPhone || orderAny.phone || addrAny.phone || '').trim();
 
   const isLocalFreeDelivery =
-    recipientPostalCode.startsWith('9200') ||
-    recipientCity.toLowerCase().includes('dendermonde') ||
-    recipientCity.toLowerCase().includes('oudegem');
+    countryMeta.iso === 'BE' &&
+    (recipientPostalCode.startsWith('9200') ||
+      recipientCity.toLowerCase().includes('dendermonde') ||
+      recipientCity.toLowerCase().includes('oudegem'));
 
-  const deliveryBadge =
-    overrides?.deliveryBadge ||
+  const isInternational = countryMeta.iso !== 'BE';
+  const isNonEu = !EU_COUNTRY_CODES.has(countryMeta.iso);
+
+  const serviceLevel: ShippingServiceLevel = overrides?.serviceLevel || 'AUTO';
+  const serviceBadge =
+    serviceLevel === 'PRIOR'
+      ? 'PRIOR'
+      : serviceLevel === 'LOCAL'
+        ? 'LOCAL'
+        : serviceLevel === 'STANDARD'
+          ? 'STANDARD'
+          : isLocalFreeDelivery
+            ? 'LOCAL'
+            : isInternational
+              ? isNonEu
+                ? 'INTL / CUSTOMS'
+                : 'INTL EU'
+              : 'DOMESTIC';
+
+  const routingBanner =
+    overrides?.routingBanner ||
     (isLocalFreeDelivery
       ? 'GRATIS LOKALE LEVERING · GROOT DENDERMONDE (9200)'
-      : order?.shippingCost === 0
-        ? `GRATIS VERZENDING · ${recipientCountry.toUpperCase()}`
-        : `PAKKETVERZENDING · ${recipientCountry.toUpperCase()}`);
+      : isNonEu
+        ? `INTL PARCEL · NON-EU (${countryMeta.iso}) · CN22/HS 0901.21`
+        : isInternational
+          ? `INTERNATIONAL PARCEL · EU (${countryMeta.iso})`
+          : order?.shippingCost === 0
+            ? 'DOMESTIC PARCEL · BE · FREE SHIPPING'
+            : 'DOMESTIC PARCEL · BE · STANDARD');
 
   const items: ShippingLabelItemSummary[] =
     overrides?.items ||
@@ -359,20 +605,29 @@ export function resolveShippingLabelData(
         ]);
 
   const totalItemsCount = items.reduce((sum, itm) => sum + itm.quantity, 0);
-  const totalGrams = items.reduce(
+  const netGrams = items.reduce(
     (sum, itm) => sum + parseWeightToGrams(itm.weight) * itm.quantity,
     0
   );
+  // Standard corrugated shipping box tare weight estimate (~150g small box + buffer)
+  const tareGrams = totalItemsCount >= 4 ? 250 : 150;
+  const grossGrams = netGrams + tareGrams;
+
+  const trackingCode = (overrides?.trackingCode ?? order?.trackingCode ?? '').trim() || undefined;
+  const barcodeValue = trackingCode || orderNumber;
 
   return {
     orderNumber,
     invoiceNumber,
     orderDateShort,
-    trackingCode: overrides?.trackingCode ?? order?.trackingCode,
+    trackingCode,
+    barcodeValue,
     senderName: 'MAISON MILAU',
     senderStreet: ROASTERY_STREET,
-    senderCity: ROASTERY_CITY,
+    senderPostalCode: '9200',
+    senderCity: 'Oudegem (Dendermonde)',
     senderCountry: ROASTERY_COUNTRY,
+    senderCountryIso: 'BE',
     senderPhone: ROASTERY_PHONE_DISPLAY,
     senderEmail: ROASTERY_EMAIL,
     senderVat: ROASTERY_VAT,
@@ -383,12 +638,20 @@ export function resolveShippingLabelData(
     recipientPostalCode,
     recipientCity,
     recipientCountry,
+    recipientCountryIso: countryMeta.iso,
+    recipientCountryIntl: countryMeta.intlLabel,
     recipientPhone: recipientPhone || undefined,
     recipientEmail: overrides?.recipientEmail ?? order?.customerEmail,
-    deliveryBadge,
+    serviceLevel,
+    serviceBadge,
+    routingBanner,
     isLocalFreeDelivery,
+    isInternational,
+    isNonEu,
+    coliLabel: overrides?.coliLabel || '1/1',
     totalItemsCount,
-    totalWeightLabel: formatTotalWeight(totalGrams),
+    netWeightLabel: formatWeightKgOrG(netGrams),
+    grossWeightLabel: overrides?.grossWeightLabel || formatWeightKgOrG(grossGrams),
     items,
     deliveryNote: overrides?.deliveryNote,
     qrUrl: overrides?.qrUrl || buildInvoiceQrUrl(invoiceNumber),
@@ -396,85 +659,238 @@ export function resolveShippingLabelData(
 }
 
 /**
- * Inner HTML markup for a single 80x80 mm personalized coffee packaging label.
+ * ISO 780 standard monochrome vector handling symbols (pure #000000 strokes).
+ */
+const ISO_HANDLING_ICONS_HTML = `
+  <div class="ship-icons" title="ISO 780 behandelingspictogrammen">
+    <!-- Keep Dry (Umbrella) -->
+    <svg viewBox="0 0 24 24" class="ship-ico" fill="none" stroke="#000000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3v1.5"/>
+      <path d="M4 12a8 8 0 0 1 16 0Z"/>
+      <path d="M12 12v6.5a2 2 0 0 1-4 0"/>
+    </svg>
+    <!-- This Way Up (Double Arrows) -->
+    <svg viewBox="0 0 24 24" class="ship-ico" fill="none" stroke="#000000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 17V6m0 0-3 3m3-3 3 3"/>
+      <path d="M16 17V6m0 0-3 3m3-3 3 3"/>
+      <path d="M4 20h16"/>
+    </svg>
+    <!-- Fragile / Handle With Care -->
+    <svg viewBox="0 0 24 24" class="ship-ico" fill="none" stroke="#000000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M7 4h10l-1 6a4 4 0 0 1-8 0L7 4Z"/>
+      <path d="M12 14v6"/>
+      <path d="M8.5 20h7"/>
+    </svg>
+  </div>`;
+
+function normalizeForMatch(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ethiopie/g, 'ethiopia')
+    .replace(/kenia/g, 'kenya')
+    .replace(/oeganda/g, 'uganda')
+    .replace(/indonesie/g, 'indonesia')
+    .replace(/colombie/g, 'colombia');
+}
+
+function phraseCoveredInText(phrase: string, haystackNorm: string): boolean {
+  const norm = normalizeForMatch(phrase).replace(/\([^)]*\)/g, '').trim();
+  if (!norm) return true;
+  if (haystackNorm.includes(norm)) return true;
+  // Also match core word (e.g. "zwarte bes (cassis)" -> "zwarte bes", "rijpe aardbei" -> "aardbei")
+  const tokens = norm
+    .split(/[\s,;/–-]+/)
+    .filter((t) => t.length >= 4 && !['rijpe', 'donkere', 'witte', 'zwarte', 'zoete', 'frisse', 'district', 'county', 'washing', 'station', 'factory', 'microstation', 'collective', 'rituals'].includes(t));
+  if (tokens.length === 0) return false;
+  return tokens.every((t) => haystackNorm.includes(t));
+}
+
+/**
+ * Eliminates duplicated words/facts across title, tasting notes, dossier description,
+ * origin, processing method, and varietal so every inch of the 8x8 cm label carries unique value.
+ */
+function deduplicateCoffeeLabelDetails(data: ReceiptLabelData): {
+  notesLine: string;
+  extraMetaLine: string;
+  storyText: string;
+} {
+  const storyText = shortenText(data.dossierSummary, 360);
+  const titleNorm = normalizeForMatch(data.productName);
+  const storyNorm = normalizeForMatch(storyText);
+  const combinedNorm = `${titleNorm} ${storyNorm}`;
+
+  // 1. Flavour notes: omit the separate notes line when the description already covers the taste profile
+  const notes = (data.flavourNotes || []).map((n) => n.trim()).filter(Boolean);
+  const uncoveredNotes = notes.filter((n) => !phraseCoveredInText(n, combinedNorm));
+  const coveredCount = notes.length - uncoveredNotes.length;
+  const notesLine =
+    notes.length === 0
+      ? ''
+      : coveredCount >= Math.min(2, notes.length)
+        ? ''
+        : uncoveredNotes.slice(0, 4).join(' · ');
+
+  // 2. Origin, Processing & Varietal: keep ONLY facts not already mentioned in title or story
+  const metaParts: string[] = [];
+
+  // Origin sub-segments (e.g. "Bensa", "Chiang Rai", "Embu County")
+  if (data.origin) {
+    const rawSegments = data.origin
+      .split(/[,()]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const uniqueOriginSegments = rawSegments.filter((seg) => {
+      const sNorm = normalizeForMatch(seg);
+      if (['single origin', 'specialty', 'arabica', '100% arabica'].some((g) => sNorm === g)) {
+        return false;
+      }
+      // Skip if every meaningful token of this origin segment is already in title or description
+      const meaningfulTokens = sNorm
+        .split(/[\s/–-]+/)
+        .filter(
+          (t) =>
+            t.length >= 3 &&
+            ![
+              'district',
+              'county',
+              'washing',
+              'station',
+              'microstation',
+              'factory',
+              'the',
+              'and',
+              'van',
+            ].includes(t)
+        );
+      if (meaningfulTokens.length === 0) return false;
+      return !meaningfulTokens.every((tok) => combinedNorm.includes(tok));
+    });
+    if (uniqueOriginSegments.length > 0) {
+      metaParts.push(shortenText(uniqueOriginSegments.slice(0, 2).join(', '), 34));
+    }
+  }
+
+  // Processing method: skip if already named in title or description
+  if (data.processingMethod) {
+    const procClean = data.processingMethod
+      .replace(/\s*\([^)]*vari[eë]teit[^)]*\)/gi, '')
+      .trim();
+    const procNorm = normalizeForMatch(procClean);
+    const procKeywords = procNorm
+      .split(/[\s/–-]+/)
+      .filter((t) => t.length >= 5 && !['fully', 'sortering', 'grade', 'ambachtelijk', 'gebrand'].includes(t));
+    const alreadyCovered =
+      procNorm.includes('ambachtelijk gebrand') ||
+      (procKeywords.length > 0 && procKeywords.every((kw) => combinedNorm.includes(kw)));
+    if (!alreadyCovered && procClean) {
+      metaParts.push(shortenText(procClean, 28));
+    }
+  }
+
+  // Varietal: skip generic Arabica (already in EU ingredients) or if already in title/story
+  if (data.varietal) {
+    const varNorm = normalizeForMatch(data.varietal);
+    const isGenericArabica =
+      varNorm === 'arabica' ||
+      varNorm === '100% arabica' ||
+      varNorm === 'specialty arabica' ||
+      varNorm === 'coffea arabica';
+    if (!isGenericArabica && !combinedNorm.includes(varNorm)) {
+      metaParts.push(shortenText(data.varietal, 24));
+    }
+  }
+
+  return {
+    notesLine,
+    extraMetaLine: metaParts.join(' · '),
+    storyText,
+  };
+}
+
+/**
+ * Inner HTML markup for a single PURE BLACK & WHITE 80x80 mm (8x8 cm) coffee packaging label.
+ * Features zero duplicate facts across title, story, specs, and EU/FAVV/HACCP legal lines.
  */
 function buildCoffee80x80BodyHtml(data: ReceiptLabelData): string {
+  const logoSrc = getLogoAbsoluteUrl();
   const qrImgSrc = buildQrImgUrl(
     data.qrUrl || `https://www.maison-milau.be/order/${encodeURIComponent(data.orderNumber)}`,
-    140
+    150
   );
-  const notesText =
-    data.flavourNotes && data.flavourNotes.length > 0
-      ? data.flavourNotes.slice(0, 3).join(' · ')
-      : '';
+  const { notesLine, extraMetaLine, storyText } = deduplicateCoffeeLabelDetails(data);
 
   return `
-  <div class="bag-label">
-    <div>
-      <!-- HEADER -->
-      <div class="bag-header">
-        <div class="bag-brand-row">
-          <span class="bag-brand">${escapeHtml(data.roasteryName)}</span>
-          <span class="bag-order">#${escapeHtml(data.orderNumber)}</span>
+  <div class="mm-bag-label">
+    <div class="mm-frame">
+      <!-- TOP: PURE B&W MAISON MILAU LOGO & DEDICATION -->
+      <div class="mm-top">
+        <div class="mm-logo-wrap">
+          <img class="mm-logo" src="${escapeHtml(logoSrc)}" alt="Maison Milau" />
         </div>
-        <div class="bag-sub">Ambachtelijke Koffiebranderij · Oudegem</div>
-      </div>
-
-      <!-- PERSONALIZED CALLOUT -->
-      <div class="bag-personal">
-        ★ SPECIAAL GEBRAND VOOR ${escapeHtml(data.customerName.toUpperCase())} ★
-      </div>
-
-      <!-- COFFEE TITLE & KEY SPECS -->
-      <div class="bag-title">${escapeHtml(data.productName)}</div>
-
-      <div class="bag-specs-bar">
-        <span>${escapeHtml(data.weight.toUpperCase())}</span>
-        <span>·</span>
-        <span>${escapeHtml(data.grindOption.toUpperCase())}</span>
-        ${data.scaScore ? `<span>·</span><span>SCA ${escapeHtml(data.scaScore)}</span>` : ''}
-      </div>
-
-      <div class="bag-meta">
-        <div class="bag-meta-line"><strong>Origine:</strong> ${escapeHtml(data.origin)}</div>
-        ${notesText ? `<div class="bag-meta-line"><strong>Smaak:</strong> ${escapeHtml(notesText)}</div>` : ''}
-      </div>
-
-      <!-- TRACEABILITY BOX -->
-      <div class="bag-trace">
-        <div class="bag-trace-row">
-          <span>BRANDDATUM:</span>
-          <span class="bag-date-pill">${escapeHtml(data.roastDate)}</span>
-        </div>
-        <div class="bag-trace-row">
-          <span>LOT / BATCH:</span>
-          <span class="font-bold">${escapeHtml(data.lotNumber)}</span>
-        </div>
-        <div class="bag-trace-row bag-tht">
-          <span>T.H.T. (+6M):</span>
-          <span class="font-bold">${escapeHtml(data.bestBefore)}</span>
+        <div class="mm-dedication">
+          <span class="mm-rule"></span>
+          <span class="mm-ded-text">Speciaal gebrand voor <strong>${escapeHtml(data.customerName)}</strong></span>
+          <span class="mm-rule"></span>
         </div>
       </div>
 
-      ${data.customNotes ? `<div class="bag-note">"${escapeHtml(data.customNotes)}"</div>` : ''}
-    </div>
+      <!-- MIDDLE: UNIQUE TITLE, FULL STORY, NON-DUPLICATED META & HACCP -->
+      <div class="mm-body">
+        <div class="mm-coffee-title">${escapeHtml(data.productName)}</div>
 
-    <!-- FOOTER WITH QR & FAVV LEGAL INFO -->
-    <div class="bag-footer">
-      <img class="bag-qr" src="${escapeHtml(qrImgSrc)}" alt="QR Factuur & Dossier" />
-      <div class="bag-legal">
-        <div class="bag-qr-head">SCAN: FACTUUR &amp; DOSSIER</div>
-        <div>Ref: #${escapeHtml(data.invoiceNumber)}</div>
-        <div class="bag-legal-small">
-          100% ambachtelijk gebrande koffie.<br>
-          Koel, droog &amp; donker bewaren.<br>
-          ${escapeHtml(data.roasteryVat)} · ${escapeHtml(data.roasteryPhone || ROASTERY_PHONE_DISPLAY)}
+        ${notesLine ? `<div class="mm-notes">${escapeHtml(notesLine)}</div>` : ''}
+
+        ${storyText ? `<div class="mm-story">${escapeHtml(storyText)}</div>` : ''}
+
+        ${extraMetaLine ? `<div class="mm-extra-meta">${escapeHtml(extraMetaLine)}</div>` : ''}
+
+        <div class="mm-pill-row">
+          <span class="mm-net-weight">${escapeHtml(data.weightDisplay)}</span>
+          <span class="mm-sep">|</span>
+          <span>${escapeHtml(data.grindOption)}</span>
+          ${data.scaScore ? `<span class="mm-sep">|</span><span>SCA ${escapeHtml(data.scaScore)}</span>` : ''}
+        </div>
+
+        <!-- HACCP TRACEABILITY (PURE B&W) -->
+        <div class="mm-haccp">
+          <div class="mm-haccp-cell">
+            <div class="mm-haccp-lbl">Branddatum</div>
+            <div class="mm-haccp-val">${escapeHtml(data.roastDateDisplay)}</div>
+          </div>
+          <div class="mm-haccp-cell">
+            <div class="mm-haccp-lbl">T.H.T. (best before)</div>
+            <div class="mm-haccp-val">${escapeHtml(data.bestBeforeDisplay)}</div>
+          </div>
+          <div class="mm-haccp-cell mm-haccp-lot">
+            <div class="mm-haccp-lbl">Lot / Batch (HACCP)</div>
+            <div class="mm-haccp-val">${escapeHtml(data.lotNumber)}</div>
+          </div>
+        </div>
+
+        ${data.customNotes ? `<div class="mm-custom-note">“${escapeHtml(shortenText(data.customNotes, 72))}”</div>` : ''}
+      </div>
+
+      <!-- FOOTER: QR & COMPACT EU 1169/2011 / FAVV INFO -->
+      <div class="mm-footer">
+        <div class="mm-qr-col">
+          <img class="mm-qr" src="${escapeHtml(qrImgSrc)}" alt="QR Koffiedossier & Factuur" />
+          <div class="mm-qr-lbl">Dossier &amp; factuur</div>
+        </div>
+        <div class="mm-legal">
+          <div><strong>${escapeHtml(data.legalProductName)}</strong> · ${escapeHtml(data.ingredientsText)} (${escapeHtml(data.allergensText)})</div>
+          <div><strong>Bewaar:</strong> ${escapeHtml(data.storageText)}${data.brewAdvice ? ` · <strong>Zet:</strong> ${escapeHtml(data.brewAdvice)}` : ''}</div>
+          <div class="mm-fbo">
+            <strong>Maison Milau</strong> · ${escapeHtml(ROASTERY_STREET)}, 9200 Oudegem (BE) · ${escapeHtml(ROASTERY_VAT)} · ${escapeHtml(ROASTERY_PHONE_DISPLAY)} · #${escapeHtml(data.orderNumber)}
+          </div>
         </div>
       </div>
     </div>
   </div>`;
 }
 
+// Strict 100% pure black & white CSS — zero gray fills, zero cream/color tints
 const COFFEE_80X80_STYLES = `
   @page {
     size: 80mm 80mm;
@@ -488,170 +904,253 @@ const COFFEE_80X80_STYLES = `
     print-color-adjust: exact;
   }
   html, body {
-    background: #ffffff;
-    color: #000000;
-    font-family: 'Space Mono', 'Courier New', Courier, monospace;
     width: 80mm;
+    background: #FFFFFF;
+    color: #000000;
+    font-family: Arial, Helvetica, sans-serif;
     margin: 0;
     padding: 0;
   }
-  .bag-label {
+  .mm-bag-label {
     width: 80mm;
     height: 80mm;
-    padding: 3.2mm 3.5mm 3mm 3.5mm;
+    padding: 1.8mm;
+    background: #FFFFFF;
     overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    background: #ffffff;
     page-break-after: always;
     break-after: page;
   }
-  .bag-label:last-child {
+  .mm-bag-label:last-child {
     page-break-after: auto;
     break-after: auto;
   }
-  .font-bold { font-weight: bold; }
-  .bag-header {
-    border-bottom: 1.5px solid #000000;
-    padding-bottom: 1.4mm;
-    margin-bottom: 1.6mm;
-  }
-  .bag-brand-row {
+  .mm-frame {
+    width: 100%;
+    height: 100%;
+    border: 0.45mm solid #000000;
+    outline: 0.18mm solid #000000;
+    outline-offset: -0.95mm;
+    padding: 2mm 2.5mm 1.9mm 2.5mm;
     display: flex;
+    flex-direction: column;
     justify-content: space-between;
-    align-items: baseline;
-  }
-  .bag-brand {
-    font-size: 11px;
-    font-weight: 900;
-    letter-spacing: 1.4px;
-  }
-  .bag-order {
-    font-size: 7.5px;
-    font-weight: bold;
-  }
-  .bag-sub {
-    font-size: 6.5px;
-    letter-spacing: 0.4px;
-    text-transform: uppercase;
-    margin-top: 0.3mm;
-  }
-  .bag-personal {
-    border: 1px solid #000000;
-    text-align: center;
-    padding: 1mm 1.5mm;
-    font-size: 6.8px;
-    font-weight: 900;
-    letter-spacing: 0.3px;
-    white-space: nowrap;
     overflow: hidden;
-    text-overflow: ellipsis;
-    margin-bottom: 1.8mm;
+    background: #FFFFFF;
   }
-  .bag-title {
-    font-size: 11px;
-    font-weight: 900;
+  .mm-top {
     text-align: center;
-    text-transform: uppercase;
-    line-height: 1.15;
-    max-height: 8.5mm;
-    overflow: hidden;
-    margin-bottom: 1.4mm;
   }
-  .bag-specs-bar {
+  .mm-logo-wrap {
     display: flex;
     justify-content: center;
-    gap: 1.6mm;
-    font-size: 7.2px;
-    font-weight: 900;
-    border-top: 1px dashed #000000;
-    border-bottom: 1px dashed #000000;
-    padding: 1mm 0;
-    margin-bottom: 1.4mm;
+    align-items: center;
+    margin-bottom: 0.7mm;
+  }
+  .mm-logo {
+    height: 8.2mm;
+    width: auto;
+    max-width: 38mm;
+    object-fit: contain;
+    display: block;
+    filter: grayscale(100%) brightness(0);
+  }
+  .mm-dedication {
+    display: flex;
+    align-items: center;
+    gap: 1.4mm;
+    margin-bottom: 0.5mm;
+  }
+  .mm-rule {
+    flex: 1;
+    height: 0.22mm;
+    background: #000000;
+  }
+  .mm-ded-text {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 6.2pt;
+    font-style: italic;
+    color: #000000;
     white-space: nowrap;
+    max-width: 58mm;
     overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .bag-meta {
-    font-size: 6.6px;
-    line-height: 1.28;
-    margin-bottom: 1.6mm;
+  .mm-ded-text strong {
+    font-style: normal;
+    font-weight: 700;
   }
-  .bag-meta-line {
+  .mm-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.85mm;
+    min-height: 0;
+  }
+  .mm-coffee-title {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 9.6pt;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.08;
+    color: #000000;
+    max-height: 7.4mm;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .mm-notes {
+    font-size: 5.4pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.35px;
+    color: #000000;
+    text-align: center;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .bag-trace {
-    border: 1px solid #000000;
-    background: #f5f5f5;
-    padding: 1.3mm 2mm;
-    font-size: 7.2px;
-    line-height: 1.35;
+  .mm-story {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 6.25pt;
+    font-style: italic;
+    line-height: 1.24;
+    text-align: center;
+    color: #000000;
+    border-top: 0.2mm solid #000000;
+    border-bottom: 0.2mm solid #000000;
+    padding: 1.2mm 0.9mm;
+    max-height: 19.5mm;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 7;
+    -webkit-box-orient: vertical;
   }
-  .bag-trace-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 2mm;
+  .mm-extra-meta {
+    font-size: 5.3pt;
+    font-weight: 700;
+    text-align: center;
+    color: #000000;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    letter-spacing: 0.15px;
   }
-  .bag-date-pill {
-    background: #000000;
-    color: #ffffff;
+  .mm-pill-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 1.4mm;
+    font-size: 5.9pt;
+    font-weight: 700;
+    color: #000000;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .mm-net-weight {
     font-weight: 900;
-    padding: 0.2mm 1.4mm;
-    font-size: 7px;
-    letter-spacing: 0.4px;
+    font-size: 6.6pt;
   }
-  .bag-tht {
-    font-size: 6.7px;
-    margin-top: 0.3mm;
+  .mm-sep {
+    font-size: 5.2pt;
   }
-  .bag-note {
-    font-size: 6.4px;
+  .mm-haccp {
+    display: grid;
+    grid-template-columns: 0.95fr 1.1fr 1.35fr;
+    border: 0.3mm solid #000000;
+    background: #FFFFFF;
+  }
+  .mm-haccp-cell {
+    padding: 0.65mm 0.85mm;
+    border-right: 0.2mm solid #000000;
+    text-align: center;
+    min-width: 0;
+  }
+  .mm-haccp-cell:last-child {
+    border-right: none;
+  }
+  .mm-haccp-lbl {
+    font-size: 4.1pt;
+    text-transform: uppercase;
+    letter-spacing: 0.25px;
+    color: #000000;
+    font-weight: 700;
+    line-height: 1.05;
+  }
+  .mm-haccp-val {
+    font-size: 5.8pt;
+    font-weight: 900;
+    color: #000000;
+    margin-top: 0.25mm;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+  }
+  .mm-haccp-lot .mm-haccp-val {
+    font-size: 5.1pt;
+    font-family: 'Courier New', monospace;
+  }
+  .mm-custom-note {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 5.8pt;
     font-style: italic;
     text-align: center;
-    margin-top: 1.2mm;
+    color: #000000;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .bag-footer {
-    border-top: 1px dashed #000000;
-    padding-top: 1.8mm;
+  .mm-footer {
+    border-top: 0.3mm solid #000000;
+    padding-top: 1.2mm;
     display: flex;
     align-items: center;
-    gap: 2.5mm;
+    gap: 1.9mm;
   }
-  .bag-qr {
-    width: 15.5mm;
-    height: 15.5mm;
+  .mm-qr-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     flex-shrink: 0;
+  }
+  .mm-qr {
+    width: 11.8mm;
+    height: 11.8mm;
+    border: 0.2mm solid #000000;
+    padding: 0.35mm;
+    background: #FFFFFF;
     image-rendering: pixelated;
-    border: 0.5px solid #000000;
-    padding: 0.5mm;
-    background: #ffffff;
+    display: block;
   }
-  .bag-legal {
-    font-size: 6px;
-    line-height: 1.25;
-    overflow: hidden;
+  .mm-qr-lbl {
+    font-size: 3.7pt;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: #000000;
+    margin-top: 0.3mm;
+    white-space: nowrap;
   }
-  .bag-qr-head {
-    font-size: 6.6px;
-    font-weight: 900;
-    letter-spacing: 0.2px;
+  .mm-legal {
+    flex: 1;
+    min-width: 0;
+    font-size: 4.6pt;
+    line-height: 1.26;
+    color: #000000;
   }
-  .bag-legal-small {
-    margin-top: 0.6mm;
-    font-size: 5.7px;
-    line-height: 1.22;
+  .mm-fbo {
+    margin-top: 0.4mm;
+    padding-top: 0.4mm;
+    border-top: 0.16mm dashed #000000;
+    font-size: 4.05pt;
+    line-height: 1.18;
+    font-weight: 600;
   }
 `;
 
 /**
- * Generates standalone HTML for one personalized 80x80 mm (8x8 cm) coffee bag label.
+ * Generates standalone pure B&W HTML for one personalized 80x80 mm (8x8 cm) coffee bag label.
  */
 export function generateCoffeeBagLabelHtml(data: ReceiptLabelData): string {
   return `<!DOCTYPE html>
@@ -666,8 +1165,7 @@ export function generateCoffeeBagLabelHtml(data: ReceiptLabelData): string {
 }
 
 /**
- * Generates ONE multi-page standalone HTML document containing all 80x80 mm coffee bag labels
- * so the browser opens a single print dialog instead of blocking popups.
+ * Generates ONE multi-page pure B&W standalone HTML document containing all 80x80 mm coffee bag labels.
  */
 export function generateMultipleCoffeeBagLabelsHtml(items: ReceiptLabelData[]): string {
   const titleNum = items[0]?.orderNumber || 'BATCH';
@@ -683,14 +1181,25 @@ export function generateMultipleCoffeeBagLabelsHtml(items: ReceiptLabelData[]): 
 }
 
 /**
- * Generates standalone HTML for a 100x150 mm shipping box label.
+ * Generates standalone pure B&W 100x150 mm (4x6 in) international postal parcel label.
+ * Conforms to UPU / bpost / PostNL / DPD / DHL layout conventions with:
+ * - Return / Sender block (full address + ISO code + VAT)
+ * - Inverted ISO destination badge & Service tier
+ * - UPU-formatted recipient block (ISO-POSTCODE CITY uppercase)
+ * - 4-column parcel meta (Order, Date, Coli, Gross Weight)
+ * - Real offline ISO/IEC 15417 Code 128B vector barcode
+ * - Packing list + automatic CN22/HS 0901.21 notice for non-EU destinations
+ * - Pure B&W QR code + ISO 780 handling symbols
  */
 export function generateShippingLabelHtml(data: ShippingLabelData): string {
+  const logoSrc = getLogoAbsoluteUrl();
   const qrImgSrc = buildQrImgUrl(
     data.qrUrl || `https://www.maison-milau.be/order/${encodeURIComponent(data.orderNumber)}`,
-    180
+    160
   );
-  const maxVisibleItems = 8;
+  const barcode = buildCode128BSvg(data.barcodeValue, 58);
+
+  const maxVisibleItems = 6;
   const visibleItems = data.items.slice(0, maxVisibleItems);
   const extraItemsCount = Math.max(0, data.items.length - maxVisibleItems);
 
@@ -725,7 +1234,7 @@ export function generateShippingLabelHtml(data: ShippingLabelData): string {
     html, body {
       width: 100mm;
       height: 150mm;
-      background: #ffffff;
+      background: #FFFFFF;
       color: #000000;
       font-family: Arial, Helvetica, sans-serif;
       overflow: hidden;
@@ -733,170 +1242,223 @@ export function generateShippingLabelHtml(data: ShippingLabelData): string {
     .ship-label {
       width: 100mm;
       height: 150mm;
-      padding: 4.5mm 5mm 4mm 5mm;
+      padding: 3.5mm 4mm 3.2mm 4mm;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      border: 0.4mm solid #000000;
-      background: #ffffff;
+      border: 0.45mm solid #000000;
+      background: #FFFFFF;
     }
     .ship-top {
       display: flex;
+      align-items: stretch;
       justify-content: space-between;
-      align-items: flex-start;
-      border-bottom: 2.2px solid #000000;
-      padding-bottom: 2.8mm;
-      gap: 3mm;
+      border-bottom: 0.6mm solid #000000;
+      padding-bottom: 2.2mm;
+      gap: 2.5mm;
     }
-    .ship-brand {
-      font-size: 15px;
-      font-weight: 900;
-      letter-spacing: 1.5px;
-      line-height: 1.05;
+    .ship-sender-col {
+      flex: 1;
+      min-width: 0;
     }
-    .ship-brand-sub {
-      font-size: 7.5px;
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      margin-top: 0.6mm;
-      font-weight: 700;
+    .ship-logo {
+      height: 8.2mm;
+      width: auto;
+      max-width: 34mm;
+      object-fit: contain;
+      display: block;
+      margin-bottom: 0.9mm;
+      filter: grayscale(100%) brightness(0);
     }
     .ship-sender {
-      text-align: right;
-      font-size: 7px;
-      line-height: 1.3;
+      font-size: 6.4pt;
+      line-height: 1.28;
+      color: #000000;
     }
-    .ship-sender-label {
-      font-weight: 900;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      font-size: 6.5px;
-    }
-    .ship-banner {
-      background: #000000;
-      color: #ffffff;
+    .ship-iso-box {
+      width: 21mm;
+      border: 0.5mm solid #000000;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
       text-align: center;
-      font-size: 8.5px;
+      flex-shrink: 0;
+    }
+    .ship-iso-code {
+      background: #000000;
+      color: #FFFFFF;
+      font-size: 20pt;
       font-weight: 900;
-      letter-spacing: 0.8px;
-      padding: 1.8mm 2mm;
-      margin: 2.8mm 0;
+      line-height: 1.05;
+      padding: 1.2mm 0;
+      letter-spacing: 0.5px;
+    }
+    .ship-service {
+      font-size: 5.3pt;
+      font-weight: 900;
       text-transform: uppercase;
+      padding: 0.8mm 0.5mm;
+      letter-spacing: 0.3px;
+      background: #FFFFFF;
+      color: #000000;
+    }
+    .ship-routing-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 0.5mm solid #000000;
+      padding: 1.4mm 0;
+      gap: 2mm;
+    }
+    .ship-routing-text {
+      font-size: 6.8pt;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+    .ship-zip-zone {
+      font-family: 'Courier New', monospace;
+      font-size: 12pt;
+      font-weight: 900;
+      border: 0.45mm solid #000000;
+      padding: 0.3mm 1.8mm;
+      line-height: 1;
+      white-space: nowrap;
     }
     .ship-recipient {
-      border: 1.5px solid #000000;
-      padding: 3.5mm 4mm;
-      margin-bottom: 2.8mm;
+      border: 0.5mm solid #000000;
+      padding: 2.8mm 3.4mm;
+      margin: 2.2mm 0;
+      background: #FFFFFF;
     }
     .ship-recipient-label {
-      font-size: 7px;
+      font-size: 6.2pt;
       font-weight: 900;
-      letter-spacing: 1px;
+      letter-spacing: 0.8px;
       text-transform: uppercase;
-      margin-bottom: 1.4mm;
-      color: #222222;
+      margin-bottom: 1mm;
     }
     .ship-recipient-company {
-      font-size: 10px;
+      font-size: 9pt;
       font-weight: 700;
-      margin-bottom: 0.5mm;
+      margin-bottom: 0.3mm;
     }
     .ship-recipient-name {
-      font-size: 15px;
+      font-size: 13pt;
       font-weight: 900;
-      line-height: 1.15;
-      margin-bottom: 1.4mm;
+      line-height: 1.12;
+      margin-bottom: 1mm;
     }
     .ship-recipient-street {
-      font-size: 11.5px;
+      font-size: 10.5pt;
       font-weight: 700;
-      line-height: 1.25;
+      line-height: 1.22;
     }
     .ship-recipient-city {
-      font-size: 16px;
+      font-size: 13.5pt;
       font-weight: 900;
       letter-spacing: 0.3px;
-      line-height: 1.2;
-      margin-top: 0.8mm;
+      line-height: 1.18;
+      margin-top: 0.7mm;
+      text-transform: uppercase;
     }
     .ship-recipient-country {
-      font-size: 10.5px;
-      font-weight: 800;
+      font-size: 9pt;
+      font-weight: 900;
       text-transform: uppercase;
-      letter-spacing: 0.8px;
-      margin-top: 0.8mm;
+      letter-spacing: 0.7px;
+      margin-top: 0.6mm;
     }
     .ship-recipient-contact {
-      border-top: 1px dashed #666666;
-      margin-top: 2.2mm;
-      padding-top: 1.5mm;
-      font-size: 8px;
+      border-top: 0.25mm dashed #000000;
+      margin-top: 1.8mm;
+      padding-top: 1.2mm;
+      font-size: 6.8pt;
       display: flex;
       justify-content: space-between;
       gap: 2mm;
       flex-wrap: wrap;
     }
     .ship-meta-grid {
-      display: flex;
-      border: 1px solid #000000;
-      margin-bottom: 2.8mm;
+      display: grid;
+      grid-template-columns: 1.25fr 0.9fr 0.6fr 0.85fr;
+      border: 0.38mm solid #000000;
+      margin-bottom: 2.2mm;
     }
     .ship-meta-cell {
-      flex: 1;
-      padding: 1.8mm 2.2mm;
-      border-right: 1px solid #000000;
+      padding: 1.2mm 1.5mm;
+      border-right: 0.25mm solid #000000;
+      min-width: 0;
     }
     .ship-meta-cell:last-child {
       border-right: none;
     }
     .ship-meta-key {
-      font-size: 6px;
+      font-size: 5pt;
       font-weight: 900;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.4px;
       text-transform: uppercase;
-      color: #333333;
     }
     .ship-meta-val {
       font-family: 'Courier New', monospace;
-      font-size: 9px;
+      font-size: 7.4pt;
       font-weight: 900;
-      margin-top: 0.5mm;
+      margin-top: 0.35mm;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .ship-barcode-box {
+      border: 0.4mm solid #000000;
+      padding: 1.8mm 2.8mm 1.2mm 2.8mm;
+      margin-bottom: 2mm;
+      text-align: center;
+      background: #FFFFFF;
+    }
+    .ship-barcode-box svg {
+      width: 100%;
+      height: 15.5mm;
+      display: block;
+    }
+    .ship-barcode-text {
+      font-family: 'Courier New', monospace;
+      font-size: 8.6pt;
+      font-weight: 900;
+      letter-spacing: 1.6px;
+      margin-top: 0.8mm;
+    }
     .ship-note {
-      border: 1px dashed #000000;
-      padding: 1.6mm 2.5mm;
-      font-size: 7.8px;
+      border: 0.3mm dashed #000000;
+      padding: 1.1mm 2mm;
+      font-size: 6.5pt;
       font-weight: 700;
-      margin-bottom: 2.8mm;
+      margin-bottom: 1.6mm;
     }
     .ship-items {
-      border-top: 1.5px solid #000000;
-      padding-top: 2mm;
+      border-top: 0.35mm solid #000000;
+      padding-top: 1.2mm;
       flex: 1;
       overflow: hidden;
     }
     .ship-items-title {
-      font-size: 7px;
+      font-size: 5.8pt;
       font-weight: 900;
-      letter-spacing: 0.7px;
+      letter-spacing: 0.5px;
       text-transform: uppercase;
-      margin-bottom: 1.2mm;
+      margin-bottom: 0.8mm;
     }
     .ship-item-row {
       display: flex;
       align-items: baseline;
-      gap: 1.6mm;
-      font-size: 7.6px;
-      line-height: 1.35;
-      border-bottom: 0.5px dotted #999999;
-      padding: 0.5mm 0;
+      gap: 1.2mm;
+      font-size: 6.2pt;
+      line-height: 1.28;
+      border-bottom: 0.2mm dotted #000000;
+      padding: 0.35mm 0;
     }
     .ship-item-qty {
       font-weight: 900;
-      min-width: 6mm;
+      min-width: 5.2mm;
       font-family: 'Courier New', monospace;
     }
     .ship-item-name {
@@ -907,132 +1469,156 @@ export function generateShippingLabelHtml(data: ShippingLabelData): string {
       text-overflow: ellipsis;
     }
     .ship-item-spec {
-      font-size: 6.8px;
+      font-size: 5.7pt;
       white-space: nowrap;
-      color: #222222;
+    }
+    .ship-customs {
+      margin-top: 0.9mm;
+      border: 0.25mm solid #000000;
+      padding: 0.7mm 1.2mm;
+      font-size: 5.5pt;
+      font-weight: 700;
     }
     .ship-extra {
-      font-size: 7px;
+      font-size: 5.8pt;
       font-style: italic;
-      margin-top: 1mm;
+      margin-top: 0.6mm;
     }
     .ship-footer {
-      border-top: 2px solid #000000;
-      padding-top: 2.4mm;
+      border-top: 0.55mm solid #000000;
+      padding-top: 1.8mm;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 3mm;
+      gap: 2.5mm;
     }
     .ship-qr {
-      width: 20mm;
-      height: 20mm;
+      width: 15.5mm;
+      height: 15.5mm;
       flex-shrink: 0;
       image-rendering: pixelated;
-      border: 0.6px solid #000000;
-      padding: 0.8mm;
+      border: 0.25mm solid #000000;
+      padding: 0.5mm;
+      background: #FFFFFF;
     }
     .ship-footer-center {
       flex: 1;
-      font-size: 7.4px;
-      line-height: 1.35;
+      min-width: 0;
+      font-size: 6pt;
+      line-height: 1.28;
+    }
+    .ship-icons {
+      display: flex;
+      align-items: center;
+      gap: 1.5mm;
+      margin-top: 1mm;
+    }
+    .ship-ico {
+      width: 6.2mm;
+      height: 6.2mm;
+      border: 0.25mm solid #000000;
+      padding: 0.6mm;
     }
     .ship-ref-big {
       font-family: 'Courier New', monospace;
-      font-size: 12px;
+      font-size: 9.5pt;
       font-weight: 900;
-      letter-spacing: 0.5px;
-    }
-    .ship-tracking {
-      font-family: 'Courier New', monospace;
-      font-size: 7.5px;
-      font-weight: 700;
-      margin-top: 0.5mm;
-    }
-    .ship-handling {
-      margin-top: 1.2mm;
-      font-size: 6.8px;
-      font-weight: 900;
-      letter-spacing: 0.3px;
-      text-transform: uppercase;
-      border: 1px solid #000000;
-      display: inline-block;
-      padding: 0.5mm 1.4mm;
+      letter-spacing: 0.4px;
     }
   </style>
 </head>
 <body>
   <div class="ship-label">
     <div>
-      <!-- TOP SENDER HEADER -->
+      <!-- ZONE A: SENDER / RETURN + ISO COUNTRY DESTINATION BOX -->
       <div class="ship-top">
-        <div>
-          <div class="ship-brand">${escapeHtml(data.senderName)}</div>
-          <div class="ship-brand-sub">Ambachtelijke Koffiebranderij</div>
+        <div class="ship-sender-col">
+          <img class="ship-logo" src="${escapeHtml(logoSrc)}" alt="Maison Milau" />
+          <div class="ship-sender">
+            <strong>AFZENDER / RETURN:</strong><br>
+            ${escapeHtml(data.senderStreet)}, ${escapeHtml(data.senderCountryIso)}-${escapeHtml(data.senderPostalCode)} ${escapeHtml(data.senderCity)}<br>
+            Tel: ${escapeHtml(data.senderPhone)} · ${escapeHtml(data.senderEmail)} · ${escapeHtml(data.senderVat)}
+          </div>
         </div>
-        <div class="ship-sender">
-          <div class="ship-sender-label">Afzender:</div>
-          <div>${escapeHtml(data.senderStreet)}, ${escapeHtml(data.senderCity)}</div>
-          <div>${escapeHtml(data.senderPhone)} · ${escapeHtml(data.senderEmail)}</div>
-          <div>${escapeHtml(data.senderVat)}</div>
+        <div class="ship-iso-box">
+          <div class="ship-iso-code">${escapeHtml(data.recipientCountryIso)}</div>
+          <div class="ship-service">${escapeHtml(data.serviceBadge)}</div>
         </div>
       </div>
 
-      <!-- DELIVERY BANNER -->
-      <div class="ship-banner">${escapeHtml(data.deliveryBadge)}</div>
+      <!-- ZONE B: ROUTING & POSTAL ZONE -->
+      <div class="ship-routing-bar">
+        <div class="ship-routing-text">${escapeHtml(data.routingBanner)}</div>
+        <div class="ship-zip-zone">${escapeHtml(data.recipientPostalCode || '----')}</div>
+      </div>
 
-      <!-- RECIPIENT BLOCK -->
+      <!-- ZONE C: UPU INTERNATIONAL RECIPIENT BLOCK -->
       <div class="ship-recipient">
-        <div class="ship-recipient-label">Aan / Ontvanger:</div>
+        <div class="ship-recipient-label">AAN / DELIVER TO:</div>
         ${data.recipientCompany ? `<div class="ship-recipient-company">${escapeHtml(data.recipientCompany)}</div>` : ''}
         <div class="ship-recipient-name">${escapeHtml(data.recipientName)}</div>
         <div class="ship-recipient-street">${escapeHtml(data.recipientStreet)}</div>
-        <div class="ship-recipient-city">${escapeHtml(data.recipientPostalCode)} ${escapeHtml(data.recipientCity)}</div>
-        <div class="ship-recipient-country">${escapeHtml(data.recipientCountry)}</div>
+        <div class="ship-recipient-city">${escapeHtml(data.recipientCountryIso)}-${escapeHtml(data.recipientPostalCode)} ${escapeHtml(data.recipientCity.toUpperCase())}</div>
+        <div class="ship-recipient-country">${escapeHtml(data.recipientCountryIntl)}</div>
         ${
           data.recipientPhone || data.recipientEmail
             ? `<div class="ship-recipient-contact">
-                ${data.recipientPhone ? `<span><strong>Tel:</strong> ${escapeHtml(data.recipientPhone)}</span>` : ''}
+                ${data.recipientPhone ? `<span><strong>TEL:</strong> ${escapeHtml(data.recipientPhone)}</span>` : ''}
                 ${data.recipientEmail ? `<span>${escapeHtml(data.recipientEmail)}</span>` : ''}
               </div>`
             : ''
         }
       </div>
 
-      <!-- ORDER / PACKAGE META GRID -->
+      <!-- ZONE D: PARCEL META (ORDER / DATE / COLI / GROSS WEIGHT) -->
       <div class="ship-meta-grid">
         <div class="ship-meta-cell">
-          <div class="ship-meta-key">Bestelling</div>
+          <div class="ship-meta-key">Order / Ref</div>
           <div class="ship-meta-val">#${escapeHtml(data.orderNumber)}</div>
         </div>
         <div class="ship-meta-cell">
-          <div class="ship-meta-key">Datum</div>
+          <div class="ship-meta-key">Date / Datum</div>
           <div class="ship-meta-val">${escapeHtml(data.orderDateShort)}</div>
         </div>
         <div class="ship-meta-cell">
-          <div class="ship-meta-key">Pakket</div>
-          <div class="ship-meta-val">${escapeHtml(data.totalItemsCount)} st. · ${escapeHtml(data.totalWeightLabel)}</div>
+          <div class="ship-meta-key">Colli</div>
+          <div class="ship-meta-val">${escapeHtml(data.coliLabel)}</div>
+        </div>
+        <div class="ship-meta-cell">
+          <div class="ship-meta-key">Gross Wt</div>
+          <div class="ship-meta-val">${escapeHtml(data.grossWeightLabel)}</div>
         </div>
       </div>
 
-      ${data.deliveryNote ? `<div class="ship-note">LEVERINSTRUCTIE: ${escapeHtml(data.deliveryNote)}</div>` : ''}
+      <!-- ZONE E: ISO/IEC 15417 CODE 128B LINEAR BARCODE -->
+      <div class="ship-barcode-box">
+        ${barcode.svgMarkup}
+        <div class="ship-barcode-text">${escapeHtml(barcode.value)}</div>
+      </div>
+
+      ${data.deliveryNote ? `<div class="ship-note">INSTRUCTIE / NOTE: ${escapeHtml(data.deliveryNote)}</div>` : ''}
     </div>
 
-    <!-- PACKING LIST -->
+    <!-- ZONE F: PACKING LIST / CONTENTS & CUSTOMS NOTICE -->
     <div class="ship-items">
-      <div class="ship-items-title">Inhoud van de doos (${escapeHtml(data.totalItemsCount)} artikelen):</div>
+      <div class="ship-items-title">Inhoud / Contents (${escapeHtml(data.totalItemsCount)} st. · Netto ${escapeHtml(data.netWeightLabel)}):</div>
       ${itemsHtml}
-      ${extraItemsCount > 0 ? `<div class="ship-extra">+ ${extraItemsCount} bijkomend(e) artikel(en) — zie factuur</div>` : ''}
+      ${extraItemsCount > 0 ? `<div class="ship-extra">+ ${extraItemsCount} overig(e) artikel(en) — zie factuur</div>` : ''}
+      ${
+        data.isNonEu
+          ? `<div class="ship-customs">CUSTOMS / DOUANE: HS 0901.21 — Gebrande koffie / Roasted coffee (non-decaf) · Origin: BE roasted</div>`
+          : ''
+      }
     </div>
 
-    <!-- FOOTER QR & HANDLING NOTICE -->
+    <!-- ZONE G: QR & ISO 780 HANDLING SYMBOLS -->
     <div class="ship-footer">
       <img class="ship-qr" src="${escapeHtml(qrImgSrc)}" alt="QR Order & Factuur" />
       <div class="ship-footer-center">
-        <div style="font-size: 6.5px; font-weight: 900; text-transform: uppercase;">Orderreferentie</div>
         <div class="ship-ref-big">#${escapeHtml(data.orderNumber)}</div>
-        ${data.trackingCode ? `<div class="ship-tracking">Track: ${escapeHtml(data.trackingCode)}</div>` : `<div style="font-size: 6.6px;">Factuur: #${escapeHtml(data.invoiceNumber)} · ${escapeHtml(data.senderWebsite)}</div>`}
-        <div class="ship-handling">Vers gebrande koffie · Droog &amp; koel bewaren</div>
+        <div>Factuur: #${escapeHtml(data.invoiceNumber)} · ${escapeHtml(data.senderWebsite)}</div>
+        <div><strong>VERS GEBRANDE KOFFIE / ROASTED COFFEE</strong></div>
+        ${ISO_HANDLING_ICONS_HTML}
       </div>
     </div>
   </div>
@@ -1041,7 +1627,6 @@ export function generateShippingLabelHtml(data: ShippingLabelData): string {
 }
 
 /**
- * Generates an ultra-crisp standalone HTML string for isolated iframe printing.
  * Dispatches cleanly to either 100x150 mm shipping label or 80x80 mm personalized coffee label.
  */
 export function generateReceiptHtml(
@@ -1058,7 +1643,7 @@ export function generateReceiptHtml(
 
 /**
  * Triggers printing using a sandboxed, hidden iframe.
- * Guarantees zero interference with parent application styles.
+ * Waits for logo & QR images to load before printing (with safe fallback timeout).
  */
 export function printReceiptViaIframe(receiptHtml: string) {
   if (typeof window === 'undefined') return;
@@ -1102,29 +1687,25 @@ export function printReceiptViaIframe(receiptHtml: string) {
 
   const imgs = Array.from(doc.querySelectorAll('img'));
   if (imgs.length === 0) {
-    setTimeout(triggerPrintNow, 200);
+    setTimeout(triggerPrintNow, 150);
     return;
   }
 
-  let pending = imgs.length;
-  const doneOne = () => {
-    pending -= 1;
-    if (pending <= 0) {
-      setTimeout(triggerPrintNow, 120);
-    }
-  };
-
-  imgs.forEach((img) => {
-    if (img.complete) {
-      doneOne();
-    } else {
-      img.addEventListener('load', doneOne, { once: true });
-      img.addEventListener('error', doneOne, { once: true });
-    }
+  Promise.all(
+    imgs.map(
+      (img) =>
+        new Promise<void>((resolve) => {
+          if (img.complete) return resolve();
+          img.addEventListener('load', () => resolve(), { once: true });
+          img.addEventListener('error', () => resolve(), { once: true });
+        })
+    )
+  ).then(() => {
+    setTimeout(triggerPrintNow, 120);
   });
 
   // Safety fallback if external QR service is slow/offline
-  setTimeout(triggerPrintNow, 1500);
+  setTimeout(triggerPrintNow, 1800);
 }
 
 interface ReceiptLabelTemplateProps {
@@ -1138,9 +1719,10 @@ interface ReceiptLabelTemplateProps {
 }
 
 /**
- * Visual Preview Component matching exact physical proportions:
- * - 100×150 mm (2:3 portrait) shipping box label
- * - 80×80 mm (1:1 square) personalized coffee packaging label
+ * Pure Black & White Visual Preview Component matching exact physical proportions:
+ * - 100×150 mm (2:3 portrait) international-standard parcel shipping label
+ * - 80×80 mm (1:1 square) specialty coffee packaging label with solid-black logo,
+ *   expanded dossier description, HACCP traceability, and EU 1169/2011 / FAVV compliance.
  */
 export const ReceiptLabelTemplate: React.FC<ReceiptLabelTemplateProps> = ({
   order,
@@ -1156,71 +1738,82 @@ export const ReceiptLabelTemplate: React.FC<ReceiptLabelTemplateProps> = ({
   if (canonical === 'shipping_100x150mm') {
     const ship = resolveShippingLabelData(order, shippingOverrides);
     const qrImgSrc = buildQrImgUrl(ship.qrUrl, 160);
-    const visibleItems = ship.items.slice(0, 8);
-    const extraCount = Math.max(0, ship.items.length - 8);
+    const barcode = buildCode128BSvg(ship.barcodeValue, 58);
+    const visibleItems = ship.items.slice(0, 6);
+    const extraCount = Math.max(0, ship.items.length - 6);
 
     return (
       <div className={`receipt-label-wrapper ${className}`}>
         <div
-          className="relative bg-white text-black border border-stone-900 mx-auto w-[320px] sm:w-[340px] aspect-[100/150] p-4 flex flex-col justify-between overflow-hidden"
+          className="relative bg-white text-black border-2 border-black mx-auto w-[330px] sm:w-[356px] aspect-[100/150] p-3 flex flex-col justify-between overflow-hidden"
           style={{
             fontFamily: 'Arial, Helvetica, sans-serif',
-            boxShadow: isInteractivePreview
-              ? '0 10px 25px -5px rgba(0,0,0,0.12), 0 8px 10px -6px rgba(0,0,0,0.08)'
-              : 'none',
+            boxShadow: isInteractivePreview ? '0 8px 20px -6px rgba(0,0,0,0.2)' : 'none',
           }}
         >
           <div>
-            {/* Sender header */}
-            <div className="flex justify-between items-start border-b-2 border-black pb-2 gap-2">
-              <div>
-                <div className="text-[13px] font-black tracking-wider leading-none">
-                  {ship.senderName}
-                </div>
-                <div className="text-[7px] font-bold uppercase tracking-wide mt-0.5 text-stone-800">
-                  Ambachtelijke Koffiebranderij
+            {/* Zone A: Sender / Return + ISO Country Box */}
+            <div className="flex items-stretch justify-between border-b-2 border-black pb-1.5 gap-2">
+              <div className="flex-1 min-w-0">
+                <img
+                  src="/images/logo-header.png"
+                  alt="Maison Milau"
+                  className="h-7 w-auto object-contain mb-0.5"
+                  style={{ filter: 'grayscale(100%) brightness(0)' }}
+                />
+                <div className="text-[6.2px] leading-tight text-black">
+                  <strong>AFZENDER / RETURN:</strong>
+                  <br />
+                  {ship.senderStreet}, {ship.senderCountryIso}-{ship.senderPostalCode}{' '}
+                  {ship.senderCity}
+                  <br />
+                  Tel: {ship.senderPhone} · {ship.senderEmail} · {ship.senderVat}
                 </div>
               </div>
-              <div className="text-right text-[6.5px] leading-tight text-stone-800">
-                <div className="font-black uppercase">Afzender:</div>
-                <div>
-                  {ship.senderStreet}, {ship.senderCity}
+              <div className="w-[70px] border-2 border-black flex flex-col justify-between text-center shrink-0">
+                <div className="bg-black text-white text-[22px] font-black leading-none py-1.5">
+                  {ship.recipientCountryIso}
                 </div>
-                <div>
-                  {ship.senderPhone} · {ship.senderEmail}
+                <div className="text-[5.5px] font-black uppercase py-0.5 bg-white text-black">
+                  {ship.serviceBadge}
                 </div>
-                <div>{ship.senderVat}</div>
               </div>
             </div>
 
-            {/* Delivery Banner */}
-            <div className="bg-black text-white text-center text-[7.5px] font-black tracking-wide uppercase py-1 px-2 my-2">
-              {ship.deliveryBadge}
+            {/* Zone B: Routing bar + Postal Zone */}
+            <div className="flex items-center justify-between border-b-2 border-black py-1 gap-2">
+              <div className="text-[6.8px] font-black uppercase leading-tight">
+                {ship.routingBanner}
+              </div>
+              <div className="font-mono text-[13px] font-black border border-black px-1.5 leading-tight shrink-0">
+                {ship.recipientPostalCode || '----'}
+              </div>
             </div>
 
-            {/* Recipient Box */}
-            <div className="border-[1.5px] border-black p-2.5 mb-2">
-              <div className="text-[6.5px] font-black uppercase tracking-wider text-stone-700 mb-1">
-                Aan / Ontvanger:
+            {/* Zone C: UPU Recipient Address */}
+            <div className="border-2 border-black p-2 my-1.5 bg-white">
+              <div className="text-[6px] font-black uppercase tracking-wider mb-0.5">
+                Aan / Deliver To:
               </div>
               {ship.recipientCompany && (
-                <div className="text-[9px] font-bold leading-tight">{ship.recipientCompany}</div>
+                <div className="text-[8.5px] font-bold leading-tight">{ship.recipientCompany}</div>
               )}
-              <div className="text-[13px] font-black leading-tight">{ship.recipientName}</div>
+              <div className="text-[12.5px] font-black leading-tight">{ship.recipientName}</div>
               <div className="text-[10px] font-bold leading-snug mt-0.5">
                 {ship.recipientStreet}
               </div>
-              <div className="text-[14px] font-black leading-tight mt-0.5">
-                {ship.recipientPostalCode} {ship.recipientCity}
+              <div className="text-[13px] font-black uppercase leading-tight mt-0.5">
+                {ship.recipientCountryIso}-{ship.recipientPostalCode}{' '}
+                {ship.recipientCity.toUpperCase()}
               </div>
-              <div className="text-[9px] font-extrabold uppercase tracking-wide mt-0.5">
-                {ship.recipientCountry}
+              <div className="text-[8.5px] font-black uppercase tracking-wide mt-0.5">
+                {ship.recipientCountryIntl}
               </div>
               {(ship.recipientPhone || ship.recipientEmail) && (
-                <div className="border-t border-dashed border-stone-500 mt-1.5 pt-1 text-[7.5px] flex justify-between flex-wrap gap-1">
+                <div className="border-t border-dashed border-black mt-1 pt-0.5 text-[6.8px] flex justify-between flex-wrap gap-1">
                   {ship.recipientPhone && (
                     <span>
-                      <strong>Tel:</strong> {ship.recipientPhone}
+                      <strong>TEL:</strong> {ship.recipientPhone}
                     </span>
                   )}
                   {ship.recipientEmail && <span className="truncate">{ship.recipientEmail}</span>}
@@ -1228,77 +1821,139 @@ export const ReceiptLabelTemplate: React.FC<ReceiptLabelTemplateProps> = ({
               )}
             </div>
 
-            {/* Meta Grid */}
-            <div className="grid grid-cols-3 border border-black mb-2 text-[7px]">
-              <div className="p-1.5 border-r border-black">
-                <div className="text-[5.5px] font-black uppercase text-stone-600">Bestelling</div>
-                <div className="font-mono font-black text-[8px] truncate">#{ship.orderNumber}</div>
+            {/* Zone D: 4-col Parcel Meta */}
+            <div className="grid grid-cols-[1.25fr_0.9fr_0.6fr_0.85fr] border border-black mb-1.5 text-[6.5px]">
+              <div className="p-1 border-r border-black min-w-0">
+                <div className="text-[5px] font-black uppercase">Order / Ref</div>
+                <div className="font-mono font-black text-[7px] truncate">#{ship.orderNumber}</div>
               </div>
-              <div className="p-1.5 border-r border-black">
-                <div className="text-[5.5px] font-black uppercase text-stone-600">Datum</div>
-                <div className="font-mono font-black text-[8px]">{ship.orderDateShort}</div>
+              <div className="p-1 border-r border-black min-w-0">
+                <div className="text-[5px] font-black uppercase">Date / Datum</div>
+                <div className="font-mono font-black text-[7px]">{ship.orderDateShort}</div>
               </div>
-              <div className="p-1.5">
-                <div className="text-[5.5px] font-black uppercase text-stone-600">Pakket</div>
-                <div className="font-mono font-black text-[8px] truncate">
-                  {ship.totalItemsCount} st. · {ship.totalWeightLabel}
+              <div className="p-1 border-r border-black min-w-0">
+                <div className="text-[5px] font-black uppercase">Colli</div>
+                <div className="font-mono font-black text-[7px]">{ship.coliLabel}</div>
+              </div>
+              <div className="p-1 min-w-0">
+                <div className="text-[5px] font-black uppercase">Gross Wt</div>
+                <div className="font-mono font-black text-[7px] truncate">
+                  {ship.grossWeightLabel}
                 </div>
               </div>
             </div>
 
+            {/* Zone E: Real Scannable Code 128B Barcode */}
+            <div className="border border-black px-2 py-1.5 mb-1.5 bg-white text-center">
+              <svg
+                viewBox={`0 0 ${barcode.viewBoxWidth} 58`}
+                preserveAspectRatio="none"
+                shapeRendering="crispEdges"
+                className="w-full h-11 block"
+                role="img"
+                aria-label={`Barcode ${barcode.value}`}
+                dangerouslySetInnerHTML={{ __html: barcode.svgInner }}
+              />
+              <div className="font-mono text-[8.5px] font-black tracking-[0.14em] mt-0.5">
+                {barcode.value}
+              </div>
+            </div>
+
             {ship.deliveryNote && (
-              <div className="border border-dashed border-black px-2 py-1 text-[7px] font-bold mb-2">
-                LEVERINSTRUCTIE: {ship.deliveryNote}
+              <div className="border border-dashed border-black px-1.5 py-0.5 text-[6.3px] font-bold mb-1">
+                INSTRUCTIE / NOTE: {ship.deliveryNote}
               </div>
             )}
           </div>
 
-          {/* Packing list */}
-          <div className="border-t-[1.5px] border-black pt-1.5 flex-1 overflow-hidden">
-            <div className="text-[6.5px] font-black uppercase tracking-wide mb-1">
-              Inhoud van de doos ({ship.totalItemsCount} artikelen):
+          {/* Zone F: Packing List & Customs Notice */}
+          <div className="border-t border-black pt-1 flex-1 overflow-hidden">
+            <div className="text-[5.8px] font-black uppercase tracking-wide mb-0.5">
+              Inhoud / Contents ({ship.totalItemsCount} st. · Netto {ship.netWeightLabel}):
             </div>
-            <div className="divide-y divide-dotted divide-stone-400">
+            <div className="divide-y divide-dotted divide-black">
               {visibleItems.map((itm, idx) => (
                 <div
                   key={idx}
-                  className="flex items-baseline gap-1.5 py-0.5 text-[7px] leading-tight"
+                  className="flex items-baseline gap-1 py-0.5 text-[6.2px] leading-tight"
                 >
                   <span className="font-mono font-black shrink-0">{itm.quantity}×</span>
                   <span className="font-bold truncate flex-1">{itm.productName}</span>
-                  <span className="text-[6px] text-stone-700 shrink-0">
+                  <span className="text-[5.6px] shrink-0">
                     {itm.weight} · {itm.grindOption}
                   </span>
                 </div>
               ))}
             </div>
             {extraCount > 0 && (
-              <div className="text-[6.5px] italic mt-1">
-                + {extraCount} bijkomend(e) artikel(en) — zie factuur
+              <div className="text-[5.8px] italic mt-0.5">
+                + {extraCount} overig(e) artikel(en) — zie factuur
+              </div>
+            )}
+            {ship.isNonEu && (
+              <div className="mt-1 border border-black px-1 py-0.5 text-[5.4px] font-bold">
+                CUSTOMS / DOUANE: HS 0901.21 — Gebrande koffie / Roasted coffee (non-decaf) · Origin:
+                BE roasted
               </div>
             )}
           </div>
 
-          {/* Bottom QR & Order ref */}
-          <div className="border-t-2 border-black pt-2 mt-1 flex items-center gap-2.5">
+          {/* Zone G: QR + ISO 780 Handling Symbols */}
+          <div className="border-t-2 border-black pt-1.5 mt-1 flex items-center gap-2">
             <img
               src={qrImgSrc}
               alt="Order & Factuur QR"
-              className="w-14 h-14 border border-black p-0.5 bg-white shrink-0"
+              className="w-12 h-12 border border-black p-0.5 bg-white shrink-0"
               style={{ imageRendering: 'pixelated' }}
             />
-            <div className="flex-1 min-w-0 leading-tight">
-              <div className="text-[6px] font-black uppercase text-stone-700">Orderreferentie</div>
-              <div className="font-mono text-[11px] font-black truncate">#{ship.orderNumber}</div>
-              {ship.trackingCode ? (
-                <div className="font-mono text-[7px] font-bold">Track: {ship.trackingCode}</div>
-              ) : (
-                <div className="text-[6px] text-stone-700 truncate">
-                  Factuur: #{ship.invoiceNumber} · {ship.senderWebsite}
-                </div>
-              )}
-              <div className="mt-1 inline-block border border-black px-1.5 py-0.5 text-[6px] font-black uppercase">
-                Vers gebrande koffie · Droog &amp; koel bewaren
+            <div className="flex-1 min-w-0 leading-tight text-[6px]">
+              <div className="font-mono text-[9.5px] font-black truncate">#{ship.orderNumber}</div>
+              <div className="truncate">
+                Factuur: #{ship.invoiceNumber} · {ship.senderWebsite}
+              </div>
+              <div className="font-black uppercase text-[5.8px]">
+                Vers gebrande koffie / Roasted coffee
+              </div>
+              <div className="flex items-center gap-1.5 mt-1">
+                <svg
+                  viewBox="0 0 24 24"
+                  className="w-5 h-5 border border-black p-0.5"
+                  fill="none"
+                  stroke="#000000"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M12 3v1.5" />
+                  <path d="M4 12a8 8 0 0 1 16 0Z" />
+                  <path d="M12 12v6.5a2 2 0 0 1-4 0" />
+                </svg>
+                <svg
+                  viewBox="0 0 24 24"
+                  className="w-5 h-5 border border-black p-0.5"
+                  fill="none"
+                  stroke="#000000"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M8 17V6m0 0-3 3m3-3 3 3" />
+                  <path d="M16 17V6m0 0-3 3m3-3 3 3" />
+                  <path d="M4 20h16" />
+                </svg>
+                <svg
+                  viewBox="0 0 24 24"
+                  className="w-5 h-5 border border-black p-0.5"
+                  fill="none"
+                  stroke="#000000"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M7 4h10l-1 6a4 4 0 0 1-8 0L7 4Z" />
+                  <path d="M12 14v6" />
+                  <path d="M8.5 20h7" />
+                </svg>
               </div>
             </div>
           </div>
@@ -1307,125 +1962,165 @@ export const ReceiptLabelTemplate: React.FC<ReceiptLabelTemplateProps> = ({
     );
   }
 
-  // Default: 80×80 mm (8×8 cm) personalized coffee packaging label
+  // Default: Pure Black & White 80×80 mm (8×8 cm) coffee packaging label
   const data = resolveReceiptData(order, item, overrides);
   const qrImgSrc = buildQrImgUrl(
     data.qrUrl || `https://www.maison-milau.be/order/${encodeURIComponent(data.orderNumber)}`,
-    140
+    150
   );
-  const notesText =
-    data.flavourNotes && data.flavourNotes.length > 0
-      ? data.flavourNotes.slice(0, 3).join(' · ')
-      : '';
+  const { notesLine, extraMetaLine, storyText } = deduplicateCoffeeLabelDetails(data);
 
   return (
-    <div
-      className={`receipt-label-wrapper ${className}`}
-      style={{
-        fontFamily: "'Space Mono', 'Courier New', Courier, monospace",
-      }}
-    >
+    <div className={`receipt-label-wrapper ${className}`}>
       <div
-        className="relative bg-white text-black border border-stone-900 mx-auto w-[300px] sm:w-[320px] aspect-square p-3.5 flex flex-col justify-between overflow-hidden"
+        className="relative bg-white text-black mx-auto w-[346px] sm:w-[388px] aspect-square p-2 overflow-hidden"
         style={{
-          boxShadow: isInteractivePreview
-            ? '0 10px 25px -5px rgba(0,0,0,0.12), 0 8px 10px -6px rgba(0,0,0,0.08)'
-            : 'none',
+          fontFamily: 'Arial, Helvetica, sans-serif',
+          boxShadow: isInteractivePreview ? '0 8px 20px -6px rgba(0,0,0,0.2)' : 'none',
         }}
       >
-        <div>
-          {/* Header */}
-          <div className="border-b-[1.5px] border-black pb-1 mb-1.5">
-            <div className="flex justify-between items-baseline">
-              <span className="text-[12px] font-black tracking-widest leading-none">
-                {data.roasteryName}
+        {/* Pure B&W double fine-line frame */}
+        <div
+          className="w-full h-full border-[1.8px] border-black p-[10px] flex flex-col justify-between overflow-hidden bg-white"
+          style={{
+            outline: '1px solid #000000',
+            outlineOffset: '-4px',
+          }}
+        >
+          {/* Top: Solid black Maison Milau logo + personalized dedication */}
+          <div className="text-center">
+            <div className="flex justify-center items-center mb-1">
+              <img
+                src="/images/logo-header.png"
+                alt="Maison Milau"
+                className="h-[38px] w-auto max-w-[180px] object-contain"
+                style={{ filter: 'grayscale(100%) brightness(0)' }}
+              />
+            </div>
+
+            <div className="flex items-center gap-1.5 mb-0.5">
+              <span className="flex-1 h-px bg-black" />
+              <span
+                className="text-[9.5px] italic text-black truncate max-w-[265px]"
+                style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+              >
+                Speciaal gebrand voor <strong className="not-italic">{data.customerName}</strong>
               </span>
-              <span className="text-[8px] font-bold">#{data.orderNumber}</span>
-            </div>
-            <div className="text-[6.5px] font-bold tracking-wider uppercase text-stone-700 mt-0.5">
-              Ambachtelijke Koffiebranderij · Oudegem
+              <span className="flex-1 h-px bg-black" />
             </div>
           </div>
 
-          {/* Personalized Callout */}
-          <div className="border border-black bg-stone-50 text-center py-0.5 px-1.5 mb-1.5 truncate">
-            <span className="text-[7px] font-black tracking-wide uppercase">
-              ★ Speciaal gebrand voor {data.customerName} ★
-            </span>
-          </div>
+          {/* Middle: Unique Title, Full Story, Non-Duplicated Meta & HACCP */}
+          <div className="flex-1 flex flex-col justify-center gap-1.5 min-h-0">
+            <div
+              className="text-center text-[14.5px] font-bold leading-[1.08] text-black line-clamp-2"
+              style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+            >
+              {data.productName}
+            </div>
 
-          {/* Coffee Title */}
-          <div className="text-center text-[11px] font-black uppercase leading-tight line-clamp-2 mb-1">
-            {data.productName}
-          </div>
-
-          {/* Key Specs Bar */}
-          <div className="flex items-center justify-center gap-1.5 border-y border-dashed border-black py-1 mb-1.5 text-[7.5px] font-black uppercase whitespace-nowrap overflow-hidden">
-            <span>{data.weight}</span>
-            <span>·</span>
-            <span>{data.grindOption}</span>
-            {data.scaScore && (
-              <>
-                <span>·</span>
-                <span>SCA {data.scaScore}</span>
-              </>
+            {notesLine && (
+              <div className="text-center text-[8px] font-bold uppercase tracking-[0.06em] text-black truncate">
+                {notesLine}
+              </div>
             )}
-          </div>
 
-          {/* Origin & Flavour notes */}
-          <div className="text-[7px] leading-snug mb-1.5 space-y-0.5">
-            <div className="truncate">
-              <strong>Origine:</strong> {data.origin}
+            {storyText && (
+              <div
+                className="text-center text-[9.6px] italic leading-[1.28] text-black border-y border-black py-1.5 px-1.5 line-clamp-7"
+                style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+              >
+                {storyText}
+              </div>
+            )}
+
+            {extraMetaLine && (
+              <div className="text-center text-[8px] font-bold text-black truncate">
+                {extraMetaLine}
+              </div>
+            )}
+
+            {/* Net weight, grind & SCA score */}
+            <div className="flex items-center justify-center gap-1.5 text-[9.2px] font-bold text-black whitespace-nowrap">
+              <span className="font-black text-[10.2px]">{data.weightDisplay}</span>
+              <span>|</span>
+              <span>{data.grindOption}</span>
+              {data.scaScore && (
+                <>
+                  <span>|</span>
+                  <span>SCA {data.scaScore}</span>
+                </>
+              )}
             </div>
-            {notesText && (
-              <div className="truncate">
-                <strong>Smaak:</strong> {notesText}
+
+            {/* HACCP Traceability bar (pure B&W) */}
+            <div className="grid grid-cols-[0.95fr_1.1fr_1.35fr] border border-black bg-white">
+              <div className="px-1 py-1 border-r border-black text-center min-w-0">
+                <div className="text-[5.8px] font-bold uppercase text-black">Branddatum</div>
+                <div className="text-[8.8px] font-black text-black tabular-nums truncate">
+                  {data.roastDateDisplay}
+                </div>
+              </div>
+              <div className="px-1 py-1 border-r border-black text-center min-w-0">
+                <div className="text-[5.8px] font-bold uppercase text-black">
+                  T.H.T. (best before)
+                </div>
+                <div className="text-[8.8px] font-black text-black tabular-nums truncate">
+                  {data.bestBeforeDisplay}
+                </div>
+              </div>
+              <div className="px-1 py-1 text-center min-w-0">
+                <div className="text-[5.8px] font-bold uppercase text-black">
+                  Lot / Batch (HACCP)
+                </div>
+                <div className="text-[7.6px] font-black font-mono text-black truncate">
+                  {data.lotNumber}
+                </div>
+              </div>
+            </div>
+
+            {data.customNotes && (
+              <div
+                className="text-center text-[8.8px] italic text-black truncate"
+                style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+              >
+                “{shortenText(data.customNotes, 72)}”
               </div>
             )}
           </div>
 
-          {/* Traceability Box */}
-          <div className="border border-black bg-stone-50 px-2 py-1 space-y-0.5 text-[7.5px]">
-            <div className="flex justify-between items-center">
-              <span className="font-bold">BRANDDATUM:</span>
-              <span className="bg-black text-white font-black px-1.5 py-px text-[7px] tracking-wider">
-                {data.roastDate}
+          {/* Footer: Pure B&W QR + Compact EU 1169/2011 / FAVV Info */}
+          <div className="border-t border-black pt-1.5 flex items-center gap-2">
+            <div className="flex flex-col items-center shrink-0">
+              <img
+                src={qrImgSrc}
+                alt="QR Koffiedossier & Factuur"
+                className="w-[52px] h-[52px] border border-black p-0.5 bg-white"
+                style={{ imageRendering: 'pixelated' }}
+              />
+              <span className="text-[5.2px] font-bold uppercase tracking-tight text-black mt-0.5 whitespace-nowrap">
+                Dossier &amp; factuur
               </span>
             </div>
-            <div className="flex justify-between items-center gap-2">
-              <span className="font-bold shrink-0">LOT / BATCH:</span>
-              <span className="font-black truncate">{data.lotNumber}</span>
-            </div>
-            <div className="flex justify-between items-center text-[7px]">
-              <span className="font-bold">T.H.T. (+6M):</span>
-              <span className="font-bold">{data.bestBefore}</span>
-            </div>
-          </div>
 
-          {data.customNotes && (
-            <div className="text-[6.5px] italic text-center mt-1 truncate text-stone-800">
-              "{data.customNotes}"
-            </div>
-          )}
-        </div>
-
-        {/* Footer with QR & Legal notice */}
-        <div className="border-t border-dashed border-black pt-1.5 flex items-center gap-2">
-          <img
-            src={qrImgSrc}
-            alt="Factuur & Dossier QR"
-            className="w-14 h-14 border border-black p-0.5 bg-white shrink-0"
-            style={{ imageRendering: 'pixelated' }}
-          />
-          <div className="text-[6px] leading-tight min-w-0">
-            <div className="text-[7px] font-black tracking-wide">SCAN: FACTUUR &amp; DOSSIER</div>
-            <div className="font-mono text-stone-700 truncate">Ref: #{data.invoiceNumber}</div>
-            <div className="mt-1 text-[5.8px] text-stone-800 leading-tight">
-              100% ambachtelijk gebrande koffie.
-              <br />
-              Koel, droog &amp; donker bewaren.
-              <br />
-              {data.roasteryVat} · {data.roasteryPhone}
+            <div className="flex-1 min-w-0 text-[6.8px] leading-[1.28] text-black space-y-0.5">
+              <div>
+                <strong>{data.legalProductName}</strong> · {data.ingredientsText} (
+                {data.allergensText})
+              </div>
+              <div>
+                <strong>Bewaar:</strong> {data.storageText}
+                {data.brewAdvice && (
+                  <>
+                    {' '}
+                    · <strong>Zet:</strong> {data.brewAdvice}
+                  </>
+                )}
+              </div>
+              <div className="pt-0.5 border-t border-dashed border-black text-[6.2px] font-semibold leading-[1.22]">
+                <strong>Maison Milau</strong> · {ROASTERY_STREET}, 9200 Oudegem (BE) ·{' '}
+                {ROASTERY_VAT} · {ROASTERY_PHONE_DISPLAY} · #{data.orderNumber}
+              </div>
             </div>
           </div>
         </div>

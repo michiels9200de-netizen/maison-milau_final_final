@@ -16,6 +16,7 @@ import {
   ReceiptLabelFormat,
   ReceiptLabelData,
   ShippingLabelData,
+  ShippingServiceLevel,
   resolveReceiptData,
   resolveShippingLabelData,
   generateCoffeeBagLabelHtml,
@@ -83,6 +84,10 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
   const [customerName, setCustomerName] = useState(initialCoffee.customerName);
   const [grindOption, setGrindOption] = useState(initialCoffee.grindOption);
   const [weight, setWeight] = useState(initialCoffee.weight);
+  const [dossierSummary, setDossierSummary] = useState(initialCoffee.dossierSummary || '');
+  const [flavourNotesText, setFlavourNotesText] = useState(
+    (initialCoffee.flavourNotes || []).join(', ')
+  );
   const [customNotes, setCustomNotes] = useState('');
 
   // Shipping box (100x150 mm) editable states
@@ -97,6 +102,11 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
   const [recipientCountry, setRecipientCountry] = useState(initialShipping.recipientCountry);
   const [recipientPhone, setRecipientPhone] = useState(initialShipping.recipientPhone || '');
   const [trackingCode, setTrackingCode] = useState(initialShipping.trackingCode || '');
+  const [coliLabel, setColiLabel] = useState(initialShipping.coliLabel);
+  const [grossWeightLabel, setGrossWeightLabel] = useState(initialShipping.grossWeightLabel);
+  const [serviceLevel, setServiceLevel] = useState<ShippingServiceLevel>(
+    initialShipping.serviceLevel
+  );
   const [deliveryNote, setDeliveryNote] = useState('');
 
   // Keep fields synced whenever the modal opens for a different order
@@ -108,6 +118,8 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
     setCustomerName(freshCoffee.customerName);
     setGrindOption(freshCoffee.grindOption);
     setWeight(freshCoffee.weight);
+    setDossierSummary(freshCoffee.dossierSummary || '');
+    setFlavourNotesText((freshCoffee.flavourNotes || []).join(', '));
 
     const freshShip = resolveShippingLabelData(order);
     setRecipientName(freshShip.recipientName);
@@ -118,6 +130,9 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
     setRecipientCountry(freshShip.recipientCountry);
     setRecipientPhone(freshShip.recipientPhone || '');
     setTrackingCode(freshShip.trackingCode || '');
+    setColiLabel(freshShip.coliLabel);
+    setGrossWeightLabel(freshShip.grossWeightLabel);
+    setServiceLevel(freshShip.serviceLevel);
   }, [order?.id, order?.orderNumber, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSelectItem = (idx: number) => {
@@ -128,6 +143,8 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
     setLotNumber(resolved.lotNumber);
     setGrindOption(resolved.grindOption);
     setWeight(resolved.weight);
+    setDossierSummary(resolved.dossierSummary || '');
+    setFlavourNotesText((resolved.flavourNotes || []).join(', '));
   };
 
   const handleResetCoffeeDefaults = () => {
@@ -137,6 +154,8 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
     setCustomerName(fresh.customerName);
     setGrindOption(fresh.grindOption);
     setWeight(fresh.weight);
+    setDossierSummary(fresh.dossierSummary || '');
+    setFlavourNotesText((fresh.flavourNotes || []).join(', '));
     setCustomNotes('');
   };
 
@@ -150,8 +169,21 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
     setRecipientCountry(fresh.recipientCountry);
     setRecipientPhone(fresh.recipientPhone || '');
     setTrackingCode(fresh.trackingCode || '');
+    setColiLabel(fresh.coliLabel);
+    setGrossWeightLabel(fresh.grossWeightLabel);
+    setServiceLevel(fresh.serviceLevel);
     setDeliveryNote('');
   };
+
+  const parsedFlavourNotes = useMemo(
+    () =>
+      flavourNotesText
+        .split(/[,·]/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 4),
+    [flavourNotesText]
+  );
 
   const currentCoffeeData: ReceiptLabelData = useMemo(
     () =>
@@ -161,9 +193,22 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
         customerName,
         grindOption,
         weight,
+        dossierSummary,
+        flavourNotes: parsedFlavourNotes.length > 0 ? parsedFlavourNotes : undefined,
         customNotes,
       }),
-    [order, activeItem, roastDate, lotNumber, customerName, grindOption, weight, customNotes]
+    [
+      order,
+      activeItem,
+      roastDate,
+      lotNumber,
+      customerName,
+      grindOption,
+      weight,
+      dossierSummary,
+      parsedFlavourNotes,
+      customNotes,
+    ]
   );
 
   const currentShippingData: ShippingLabelData = useMemo(
@@ -177,6 +222,9 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
         recipientCountry,
         recipientPhone: recipientPhone.trim() || undefined,
         trackingCode: trackingCode.trim() || undefined,
+        coliLabel: coliLabel.trim() || '1/1',
+        grossWeightLabel: grossWeightLabel.trim() || undefined,
+        serviceLevel,
         deliveryNote: deliveryNote.trim() || undefined,
       }),
     [
@@ -189,6 +237,9 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
       recipientCountry,
       recipientPhone,
       trackingCode,
+      coliLabel,
+      grossWeightLabel,
+      serviceLevel,
       deliveryNote,
     ]
   );
@@ -492,15 +543,57 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
                       </div>
                     </div>
 
+                    <div className="grid grid-cols-3 gap-2.5">
+                      <div>
+                        <label className="text-xs font-semibold text-stone-700 block mb-1">
+                          Service
+                        </label>
+                        <select
+                          value={serviceLevel}
+                          onChange={(e) => setServiceLevel(e.target.value as ShippingServiceLevel)}
+                          className="w-full px-2 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
+                        >
+                          <option value="AUTO">Automatisch</option>
+                          <option value="STANDARD">Standard</option>
+                          <option value="PRIOR">Prior</option>
+                          <option value="LOCAL">Lokaal (9200)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-xs font-semibold text-stone-700 block mb-1">
+                          Colli
+                        </label>
+                        <input
+                          type="text"
+                          value={coliLabel}
+                          onChange={(e) => setColiLabel(e.target.value)}
+                          placeholder="1/1"
+                          className="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-semibold text-stone-700 block mb-1">
+                          Brutogewicht
+                        </label>
+                        <input
+                          type="text"
+                          value={grossWeightLabel}
+                          onChange={(e) => setGrossWeightLabel(e.target.value)}
+                          placeholder="0,65 kg"
+                          className="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
+                        />
+                      </div>
+                    </div>
+
                     <div>
                       <label className="text-xs font-semibold text-stone-700 block mb-1">
-                        Trackingcode (optioneel)
+                        Tracking / Barcode (optioneel)
                       </label>
                       <input
                         type="text"
                         value={trackingCode}
                         onChange={(e) => setTrackingCode(e.target.value)}
-                        placeholder="bv. 32321234567890"
+                        placeholder="bv. 32321234567890 (leeg = ordernr.)"
                         className="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
                       />
                     </div>
@@ -575,7 +668,7 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
                           className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
                         />
                         <span className="text-[10px] text-stone-500 mt-0.5 block">
-                          T.H.T. automatisch +6 maanden: {currentCoffeeData.bestBefore}
+                          T.H.T. automatisch +6 maanden: {currentCoffeeData.bestBeforeDisplay}
                         </span>
                       </div>
 
@@ -658,7 +751,36 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
 
                       <div>
                         <label className="text-xs font-semibold text-stone-700 block mb-1">
-                          Optionele brandersnotitie
+                          Smaaknotities (worden enkel getoond indien niet in de beschrijving)
+                        </label>
+                        <input
+                          type="text"
+                          value={flavourNotesText}
+                          onChange={(e) => setFlavourNotesText(e.target.value)}
+                          placeholder="bv. Rode bes, Sinaasappelzest, Zwarte thee, Honing"
+                          className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-semibold text-stone-700 block mb-1">
+                          Uitgebreide beschrijving (uit koffiedossier)
+                        </label>
+                        <textarea
+                          rows={4}
+                          value={dossierSummary}
+                          onChange={(e) => setDossierSummary(e.target.value)}
+                          placeholder="Volledige beschrijving uit het koffiedossier (tot ~360 tekens)"
+                          className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-amber-900 bg-white resize-y"
+                        />
+                        <span className="text-[10px] text-stone-500 mt-0.5 block">
+                          {dossierSummary.length}/360 tekens zichtbaar op het 8×8 etiket
+                        </span>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-semibold text-stone-700 block mb-1">
+                          Optionele persoonlijke notitie
                         </label>
                         <input
                           type="text"
@@ -680,8 +802,8 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
                     <Eye className="w-3.5 h-3.5 text-amber-800" />
                     Voorbeeld ({isShipping ? 'Doos 100×150 mm' : 'Verpakking 8×8 cm'})
                   </span>
-                  <span className="text-[10px] text-stone-600 bg-stone-200 px-2 py-0.5 rounded-full font-mono">
-                    {isShipping ? '100 × 150 mm' : '80 × 80 mm'}
+                  <span className="text-[10px] text-stone-800 bg-stone-200 px-2 py-0.5 rounded-full font-mono">
+                    {isShipping ? '100 × 150 mm · Zwart-wit' : '80 × 80 mm · Zwart-wit'}
                   </span>
                 </div>
 
@@ -695,6 +817,8 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
                       customerName,
                       grindOption,
                       weight,
+                      dossierSummary,
+                      flavourNotes: parsedFlavourNotes.length > 0 ? parsedFlavourNotes : undefined,
                       customNotes,
                     }}
                     shippingOverrides={{
@@ -706,6 +830,9 @@ export const PrintReceiptButton: React.FC<PrintReceiptButtonProps> = ({
                       recipientCountry,
                       recipientPhone: recipientPhone.trim() || undefined,
                       trackingCode: trackingCode.trim() || undefined,
+                      coliLabel: coliLabel.trim() || '1/1',
+                      grossWeightLabel: grossWeightLabel.trim() || undefined,
+                      serviceLevel,
                       deliveryNote: deliveryNote.trim() || undefined,
                     }}
                     format={selectedFormat}
